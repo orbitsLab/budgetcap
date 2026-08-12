@@ -1,4 +1,10 @@
 #!/bin/sh
 
 echo "Running project checks..."
-pnpm run check
+pnpm run check || exit 1
+
+echo "Typechecking applications..."
+pnpm run typecheck || exit 1
+
+echo "Building applications..."
+pnpm run build
