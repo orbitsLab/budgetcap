@@ -1,0 +1,4 @@
+#!/bin/sh
+
+echo "Running project checks..."
+pnpm run check
