@@ -4,10 +4,14 @@
     "includes": [
       "**/*.js",
       "**/*.jsx",
+      "**/*.mjs",
+      "**/*.cjs",
       "**/*.ts",
       "**/*.tsx",
       "**/*.json",
-      "**/*.jsonc"
+      "**/*.jsonc",
+      "**/*.css",
+      "!apps/www/next-env.d.ts"
     ],
     "ignoreUnknown": true
   },
@@ -32,6 +36,11 @@
       "arrowParentheses": "always",
       "bracketSpacing": true,
       "quoteProperties": "asNeeded"
+    }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
     }
   },
   "linter": {
