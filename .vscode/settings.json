@@ -1,0 +1,15 @@
+{
+  "files.associations": {
+    "*.css": "tailwindcss"
+  },
+  "editor.quickSuggestions": {
+    "strings": "on"
+  },
+  "tailwindCSS.experimental.configFile": {
+    "packages/ui/src/styles.css": [
+      "packages/ui/src/**",
+      "apps/app/src/**",
+      "apps/www/src/**"
+    ]
+  }
+}
