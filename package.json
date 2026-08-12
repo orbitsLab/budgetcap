@@ -1,0 +1,33 @@
+{
+  "name": "budgetcap",
+  "version": "0.1.0",
+  "description": "BudgetCap web applications",
+  "contributors": [
+    "alfaarghya",
+    "kuntlme"
+  ],
+  "private": true,
+  "packageManager": "pnpm@11.17.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "prepare": "husky",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format .",
+    "format:fix": "biome format --write .",
+    "check": "biome check . && biome format .",
+    "check:fix": "biome check --write . && biome format --write ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.5.5",
+    "husky": "9.1.7",
+    "lint-staged": "17.2.0"
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx,json,jsonc}": [
+      "biome check --write --no-errors-on-unmatched"
+    ]
+  }
+}
