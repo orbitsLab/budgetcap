@@ -232,7 +232,10 @@ const ChartLegend = RechartsPrimitive.Legend;
 
 type TooltipItemProps = {
   item: NonNullable<
-    React.ComponentProps<typeof RechartsPrimitive.Tooltip>['payload']
+    RechartsPrimitive.DefaultTooltipContentProps<
+      TooltipValueType,
+      TooltipNameType
+    >['payload']
   >[number];
   indicator: 'line' | 'dot' | 'dashed';
   hideIndicator: boolean;
