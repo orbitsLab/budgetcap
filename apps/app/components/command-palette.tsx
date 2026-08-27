@@ -154,7 +154,7 @@ export function CommandPalette() {
                 <BitcoinIcon className="mr-2 size-4" />
                 {coin.name}
                 <span className="ml-auto text-xs tabular-nums text-muted-foreground">
-                  ${coin.price.toLocaleString()}
+                  ${coin.price.toLocaleString('en-US')}
                 </span>
               </CommandItem>
             ))}

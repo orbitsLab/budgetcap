@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Scan this package's components so their utilities are generated in consuming apps. */
+@source "./";
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

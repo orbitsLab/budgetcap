@@ -14,7 +14,6 @@ import {
   BitcoinIcon,
   ChartAreaIcon,
   CreditCardIcon,
-  LandmarkIcon,
   LayoutDashboardIcon,
   LifeBuoyIcon,
   LogInIcon,
@@ -25,6 +24,7 @@ import {
   UserPlusIcon,
   WalletIcon,
 } from '@budgetcap/ui/icons';
+import Image from 'next/image';
 import Link from 'next/link';
 import { NavMain } from './nav-main';
 import { NavSecondary } from './nav-secondary';
@@ -73,13 +73,17 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" render={<Link href="/dashboard" />}>
-              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                <LandmarkIcon className="size-4" />
-              </div>
+              <Image
+                src="/budgetcap-logo.svg"
+                alt=""
+                width={32}
+                height={32}
+                className="size-8 shrink-0 object-contain"
+              />
               <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-semibold">Shadcn Fintech</span>
+                <span className="truncate font-semibold">BudgetCap</span>
                 <span className="truncate text-xs text-muted-foreground">
-                  Finance Dashboard
+                  Dashboard
                 </span>
               </div>
             </SidebarMenuButton>

@@ -121,14 +121,14 @@ export function FinancialOverview() {
               <span className="size-2 rounded-full bg-primary" />
               Current Year{' '}
               <span className="font-medium text-foreground">
-                ${totals.current.toLocaleString()}
+                ${totals.current.toLocaleString('en-US')}
               </span>
             </span>
             <span className="flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-muted-foreground/40" />
               Last Year{' '}
               <span className="font-medium text-foreground">
-                ${totals.last.toLocaleString()}
+                ${totals.last.toLocaleString('en-US')}
               </span>
             </span>
           </div>
@@ -216,7 +216,9 @@ export function FinancialOverview() {
               content={
                 <ChartTooltipContent
                   labelFormatter={(label) => label}
-                  formatter={(value) => `$${Number(value).toLocaleString()}`}
+                  formatter={(value) =>
+                    `$${Number(value).toLocaleString('en-US')}`
+                  }
                 />
               }
             />

@@ -82,7 +82,7 @@ export function MoneyMovement() {
                 Money In
               </p>
               <p className="text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
-                ${totals.in.toLocaleString()}
+                ${totals.in.toLocaleString('en-US')}
               </p>
             </div>
           </div>
@@ -95,7 +95,7 @@ export function MoneyMovement() {
                 Money Out
               </p>
               <p className="text-sm font-bold tabular-nums text-rose-700 dark:text-rose-300">
-                ${totals.out.toLocaleString()}
+                ${totals.out.toLocaleString('en-US')}
               </p>
             </div>
           </div>
@@ -105,7 +105,7 @@ export function MoneyMovement() {
         <div className="flex items-center justify-between rounded-lg border px-3 py-2">
           <span className="text-xs text-muted-foreground">Net Flow</span>
           <span className="text-sm font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-            +${totals.net.toLocaleString()}
+            +${totals.net.toLocaleString('en-US')}
           </span>
         </div>
 
@@ -141,7 +141,9 @@ export function MoneyMovement() {
             <ChartTooltip
               content={
                 <ChartTooltipContent
-                  formatter={(value) => `$${Number(value).toLocaleString()}`}
+                  formatter={(value) =>
+                    `$${Number(value).toLocaleString('en-US')}`
+                  }
                 />
               }
             />

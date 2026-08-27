@@ -1,3 +1,8 @@
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from '@budgetcap/ui/components/avatar';
 import { Badge } from '@budgetcap/ui/components/badge';
 import { Button } from '@budgetcap/ui/components/button';
 import {
@@ -8,7 +13,6 @@ import {
 } from '@budgetcap/ui/components/card';
 import { ChevronRightIcon, MoreHorizontalIcon } from '@budgetcap/ui/icons';
 import { cn } from '@budgetcap/ui/lib/utils';
-import Image from 'next/image';
 import { recentTransactions } from '@/lib/seed';
 
 const categoryColors: Record<string, string> = {
@@ -55,14 +59,16 @@ export function RecentTransactions() {
               >
                 {/* Merchant */}
                 <div className="flex items-center gap-3">
-                  <Image
-                    src={tx.logo}
-                    alt={tx.merchant}
-                    width={36}
-                    height={36}
-                    className="size-9 shrink-0 rounded-lg object-contain"
-                    unoptimized
-                  />
+                  <Avatar className="size-9 rounded-lg after:rounded-lg">
+                    <AvatarImage
+                      src={tx.logo}
+                      alt={tx.merchant}
+                      className="rounded-lg object-contain"
+                    />
+                    <AvatarFallback className="rounded-lg text-xs font-medium">
+                      {tx.merchant.slice(0, 2).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">
                       {tx.merchant}
