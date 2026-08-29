@@ -11,17 +11,14 @@ import {
 import {
   ArrowLeftRightIcon,
   BellIcon,
-  BitcoinIcon,
+  BriefcaseBusiness,
   ChartAreaIcon,
+  Coins,
   CreditCardIcon,
   LayoutDashboardIcon,
   LifeBuoyIcon,
-  LogInIcon,
   SendIcon,
   SettingsIcon,
-  TargetIcon,
-  TrendingUpIcon,
-  UserPlusIcon,
   WalletIcon,
 } from '@budgetcap/ui/icons';
 import Image from 'next/image';
@@ -32,8 +29,8 @@ import { NavUser } from './nev-user';
 
 const data = {
   user: {
-    name: 'Abderrahim G.',
-    email: 'abderrahim@fintech.com',
+    name: 'Kuntal Majee',
+    email: 'test1234example@example.com',
     avatar: '/avatars/user.jpg',
   },
   navDaily: [
@@ -48,17 +45,17 @@ const data = {
   ],
   navMoney: [
     { title: 'Transfers', url: '/transfers', icon: <SendIcon /> },
-    { title: 'Investments', url: '/investments', icon: <TrendingUpIcon /> },
-    { title: 'Crypto', url: '/crypto', icon: <BitcoinIcon /> },
+    { title: 'Budget', url: '/budget', icon: <Coins /> },
+    // { title: 'Crypto', url: '/crypto', icon: <BitcoinIcon /> },
   ],
   navInsights: [
+    { title: 'Portfolio', url: '/portfolio', icon: <BriefcaseBusiness /> },
     { title: 'Analytics', url: '/analytics', icon: <ChartAreaIcon /> },
-    { title: 'Budgets', url: '/budgets', icon: <TargetIcon /> },
   ],
-  navAuth: [
-    { title: 'Sign In', url: '/sign-in', icon: <LogInIcon /> },
-    { title: 'Sign Up', url: '/sign-up', icon: <UserPlusIcon /> },
-  ],
+  // navAuth: [
+  //   { title: 'Sign In', url: '/sign-in', icon: <LogInIcon /> },
+  //   { title: 'Sign Up', url: '/sign-up', icon: <UserPlusIcon /> },
+  // ],
   navSecondary: [
     { title: 'Notifications', url: '/notifications', icon: <BellIcon /> },
     { title: 'Settings', url: '/settings', icon: <SettingsIcon /> },
@@ -94,7 +91,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <NavMain items={data.navDaily} label="Daily" />
         <NavMain items={data.navMoney} label="Money" />
         <NavMain items={data.navInsights} label="Insights" />
-        <NavMain items={data.navAuth} label="Auth" />
+        {/* <NavMain items={data.navAuth} label="Auth" /> */}
         <NavSecondary items={data.navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>

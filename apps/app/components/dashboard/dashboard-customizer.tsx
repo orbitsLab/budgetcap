@@ -21,13 +21,13 @@ import {
 } from '@budgetcap/ui/icons';
 import { cn } from '@budgetcap/ui/lib/utils';
 import { useState } from 'react';
-import { AccountCards } from '@/components/account-cards';
-import { FinancialOverview } from '@/components/financial-overview';
-import { HealthScore } from '@/components/health-score';
-import { MoneyMovement } from '@/components/money-movement';
-import { QuickTransfer } from '@/components/quick-transfer';
-import { RecentTransactions } from '@/components/recent-transactions';
-import { SpendingLimit } from '@/components/spending-limit';
+import { AccountCards } from '@/components/dashboard/account-cards';
+import { FinancialOverview } from '@/components/dashboard/financial-overview';
+import { HealthScore } from '@/components/dashboard/health-score';
+import { MoneyMovement } from '@/components/dashboard/money-movement';
+import { QuickTransfer } from '@/components/dashboard/quick-transfer';
+import { RecentTransactions } from '@/components/dashboard/recent-transactions';
+import { SpendingLimit } from '@/components/dashboard/spending-limit';
 
 type WidgetSize = 'sm' | 'lg' | 'full';
 
