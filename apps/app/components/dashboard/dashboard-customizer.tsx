@@ -23,7 +23,6 @@ import { cn } from '@budgetcap/ui/lib/utils';
 import { useState } from 'react';
 import { AccountCards } from '@/components/dashboard/account-cards';
 import { FinancialOverview } from '@/components/dashboard/financial-overview';
-import { HealthScore } from '@/components/dashboard/health-score';
 import { MoneyMovement } from '@/components/dashboard/money-movement';
 import { RecentTransactions } from '@/components/dashboard/recent-transactions';
 
@@ -48,12 +47,6 @@ const defaultBlocks: Block[] = [
     label: 'Account Cards',
     size: 'sm',
     component: <AccountCards />,
-  },
-  {
-    id: 'health-score',
-    label: 'Financial Health',
-    size: 'sm',
-    component: <HealthScore />,
   },
   {
     id: 'money-movement',

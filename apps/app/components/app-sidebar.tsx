@@ -17,8 +17,10 @@ import {
   CreditCardIcon,
   LayoutDashboardIcon,
   LifeBuoyIcon,
+  MailIcon,
   SendIcon,
   SettingsIcon,
+  TargetIcon,
   WalletIcon,
 } from '@budgetcap/ui/icons';
 import Image from 'next/image';
@@ -46,6 +48,8 @@ const data = {
   navMoney: [
     { title: 'Transfers', url: '/transfers', icon: <SendIcon /> },
     { title: 'Budget', url: '/budget', icon: <Coins /> },
+    { title: 'Envelopes', url: '/envelopes', icon: <MailIcon /> },
+    { title: 'Goals', url: '/goals', icon: <TargetIcon /> },
     // { title: 'Crypto', url: '/crypto', icon: <BitcoinIcon /> },
   ],
   navInsights: [

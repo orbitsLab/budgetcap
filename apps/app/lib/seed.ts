@@ -2142,3 +2142,269 @@ export const cryptoPriceHistory = [
   { time: '20:00', btc: 68200, eth: 3840 },
   { time: '22:00', btc: 68420, eth: 3845 },
 ];
+
+// ══════════════════════════════════════════════════════════════════════════════
+// PAGE DATA: Envelopes (Envelope Budgeting)
+// ══════════════════════════════════════════════════════════════════════════════
+
+export type EnvelopeColor =
+  | 'emerald'
+  | 'blue'
+  | 'violet'
+  | 'amber'
+  | 'rose'
+  | 'cyan'
+  | 'orange'
+  | 'indigo';
+
+export type EnvelopeIcon =
+  | 'home'
+  | 'utensils'
+  | 'car'
+  | 'shopping-bag'
+  | 'heart'
+  | 'book'
+  | 'plane'
+  | 'gamepad'
+  | 'zap'
+  | 'gift'
+  | 'coffee'
+  | 'briefcase'
+  | 'music'
+  | 'film'
+  | 'dumbbell'
+  | 'piggy-bank';
+
+export type Envelope = {
+  id: string;
+  name: string;
+  icon: EnvelopeIcon;
+  color: EnvelopeColor;
+  budgeted: number;
+  spent: number;
+  currency: string;
+  period: 'monthly' | 'weekly' | 'yearly';
+  notes?: string;
+  createdAt: string;
+};
+
+export const envelopes: Envelope[] = [
+  {
+    id: 'env1',
+    name: 'Housing',
+    icon: 'home',
+    color: 'blue',
+    budgeted: 1800,
+    spent: 1800,
+    currency: 'USD',
+    period: 'monthly',
+    notes: 'Rent + utilities',
+    createdAt: 'Jan 01, 2026',
+  },
+  {
+    id: 'env2',
+    name: 'Groceries',
+    icon: 'utensils',
+    color: 'emerald',
+    budgeted: 600,
+    spent: 412,
+    currency: 'USD',
+    period: 'monthly',
+    notes: 'Weekly grocery runs',
+    createdAt: 'Jan 01, 2026',
+  },
+  {
+    id: 'env3',
+    name: 'Transport',
+    icon: 'car',
+    color: 'amber',
+    budgeted: 350,
+    spent: 297,
+    currency: 'USD',
+    period: 'monthly',
+    notes: 'Fuel, parking & rideshare',
+    createdAt: 'Jan 01, 2026',
+  },
+  {
+    id: 'env4',
+    name: 'Shopping',
+    icon: 'shopping-bag',
+    color: 'violet',
+    budgeted: 400,
+    spent: 521,
+    currency: 'USD',
+    period: 'monthly',
+    notes: 'Clothing & personal items',
+    createdAt: 'Feb 01, 2026',
+  },
+  {
+    id: 'env5',
+    name: 'Health',
+    icon: 'heart',
+    color: 'rose',
+    budgeted: 200,
+    spent: 85,
+    currency: 'USD',
+    period: 'monthly',
+    notes: 'Pharmacy, gym, supplements',
+    createdAt: 'Jan 01, 2026',
+  },
+  {
+    id: 'env6',
+    name: 'Education',
+    icon: 'book',
+    color: 'indigo',
+    budgeted: 150,
+    spent: 150,
+    currency: 'USD',
+    period: 'monthly',
+    notes: 'Courses & books',
+    createdAt: 'Mar 01, 2026',
+  },
+  {
+    id: 'env7',
+    name: 'Travel',
+    icon: 'plane',
+    color: 'cyan',
+    budgeted: 500,
+    spent: 245,
+    currency: 'USD',
+    period: 'monthly',
+    notes: 'Flights & hotels',
+    createdAt: 'Jan 01, 2026',
+  },
+  {
+    id: 'env8',
+    name: 'Entertainment',
+    icon: 'gamepad',
+    color: 'orange',
+    budgeted: 200,
+    spent: 178,
+    currency: 'USD',
+    period: 'monthly',
+    notes: 'Games, events & streaming',
+    createdAt: 'Jan 01, 2026',
+  },
+  {
+    id: 'env9',
+    name: 'Coffee',
+    icon: 'coffee',
+    color: 'amber',
+    budgeted: 80,
+    spent: 63,
+    currency: 'USD',
+    period: 'monthly',
+    createdAt: 'Apr 01, 2026',
+  },
+  {
+    id: 'env10',
+    name: 'Savings',
+    icon: 'piggy-bank',
+    color: 'emerald',
+    budgeted: 1000,
+    spent: 1000,
+    currency: 'USD',
+    period: 'monthly',
+    notes: 'Emergency fund contribution',
+    createdAt: 'Jan 01, 2026',
+  },
+];
+
+// ── Envelope Groups ────────────────────────────────────────────────────────────
+
+export type EnvelopeGroup = {
+  id: string;
+  name: string;
+  color: EnvelopeColor;
+  envelopeIds: string[];
+  createdAt: string;
+};
+
+export const envelopeGroups: EnvelopeGroup[] = [
+  {
+    id: 'grp1',
+    name: 'Essential Living',
+    color: 'blue',
+    envelopeIds: ['env1', 'env2', 'env3', 'env5'],
+    createdAt: 'Jan 01, 2026',
+  },
+  {
+    id: 'grp2',
+    name: 'Lifestyle & Fun',
+    color: 'violet',
+    envelopeIds: ['env4', 'env7', 'env8', 'env9'],
+    createdAt: 'Jan 01, 2026',
+  },
+  {
+    id: 'grp3',
+    name: 'Growth & Learning',
+    color: 'indigo',
+    envelopeIds: ['env6', 'env10'],
+    createdAt: 'Mar 01, 2026',
+  },
+];
+
+// ── Saving Goals ───────────────────────────────────────────────────────────────
+
+export type SavingGoal = {
+  id: string;
+  name: string;
+  icon: EnvelopeIcon;
+  color: EnvelopeColor;
+  target: number;
+  saved: number;
+  currency: string;
+  deadline?: string;
+  notes?: string;
+  createdAt: string;
+};
+
+export const savingGoals: SavingGoal[] = [
+  {
+    id: 'sg1',
+    name: 'Emergency Fund',
+    icon: 'zap',
+    color: 'amber',
+    target: 15000,
+    saved: 9800,
+    currency: 'USD',
+    notes: '6 months of expenses',
+    createdAt: 'Jan 01, 2026',
+  },
+  {
+    id: 'sg2',
+    name: 'New MacBook Pro',
+    icon: 'briefcase',
+    color: 'blue',
+    target: 3500,
+    saved: 2100,
+    currency: 'USD',
+    deadline: 'Sep 01, 2026',
+    notes: 'M4 Max model',
+    createdAt: 'Mar 01, 2026',
+  },
+  {
+    id: 'sg3',
+    name: 'Japan Vacation',
+    icon: 'plane',
+    color: 'cyan',
+    target: 5000,
+    saved: 1750,
+    currency: 'USD',
+    deadline: 'Dec 01, 2026',
+    notes: '2-week trip, Tokyo & Kyoto',
+    createdAt: 'Feb 01, 2026',
+  },
+  {
+    id: 'sg4',
+    name: 'Home Down Payment',
+    icon: 'home',
+    color: 'emerald',
+    target: 60000,
+    saved: 22400,
+    currency: 'USD',
+    deadline: 'Jan 01, 2028',
+    notes: '20% down on $300k home',
+    createdAt: 'Jan 01, 2026',
+  },
+];
