@@ -1,0 +1,207 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id               String            @id @default(cuid())
+  email            String            @unique
+  name             String?
+  /// Null for OAuth-only users who never set a password
+  passwordHash     String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  image            String?
+  /// Required by NextAuth PrismaAdapter — null for credentials users
+  emailVerified    DateTime?
+  ownedHouseholds  Household[]       @relation("HouseholdOwner")
+  householdMembers HouseholdMember[]
+  sessions         Session[]
+  oauthAccounts    OAuthAccount[]
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// OAuth provider accounts linked to a User (NextAuth PrismaAdapter)
+model OAuthAccount {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("oauth_accounts")
+}
+
+model Household {
+  id           String            @id @default(cuid())
+  name         String
+  ownerId      String
+  createdAt    DateTime          @default(now())
+  accounts     Account[]
+  envelopeSets EnvelopeSet[]
+  owner        User              @relation("HouseholdOwner", fields: [ownerId], references: [id])
+  members      HouseholdMember[]
+  transactions Transaction[]
+}
+
+model HouseholdMember {
+  householdId String
+  userId      String
+  role        MemberRole @default(MEMBER)
+  joinedAt    DateTime   @default(now())
+  household   Household  @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([householdId, userId])
+}
+
+/// A real-world financial account (bank account, cash, savings, etc.)
+model Account {
+  id                    String        @id @default(cuid())
+  householdId           String
+  name                  String
+  type                  AccountType
+  /// Opening / initial balance in paise
+  openingBalanceInPaise Int           @default(0)
+  isDefault             Boolean       @default(false)
+  position              Int           @default(0)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+  household             Household     @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  envelopeSets          EnvelopeSet[]
+  transactions          Transaction[] @relation("TransactionAccount")
+  toTransactions        Transaction[] @relation("TransactionToAccount")
+
+  @@index([householdId, position])
+}
+
+model EnvelopeSet {
+  id          String     @id @default(cuid())
+  householdId String
+  name        String
+  position    Int        @default(0)
+  createdAt   DateTime   @default(now())
+  /// Optional link to a real Account (e.g. "Monthly (Primary)")
+  accountId   String?
+  /// Day of month this budget section starts (1–28), default 1st
+  startsOnDay Int        @default(1)
+  envelopes   Envelope[]
+  account     Account?   @relation(fields: [accountId], references: [id])
+  household   Household  @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@index([householdId, position])
+}
+
+model Envelope {
+  id                   String        @id @default(cuid())
+  envelopeSetId        String
+  name                 String
+  isArchived           Boolean       @default(false)
+  position             Int           @default(0)
+  createdAt            DateTime      @default(now())
+  /// Target amount for this goal in paise (null = no goal set)
+  goalAmountInPaise    Int?
+  /// Optional deadline for reaching the goal
+  goalDeadline         DateTime?
+  /// If true, this envelope is a savings Goal (not a monthly spend category)
+  isGoal               Boolean       @default(false)
+  /// Default amount to fill this envelope with each month (in paise)
+  initialAmountInPaise Int           @default(0)
+  allocations          Allocation[]
+  envelopeSet          EnvelopeSet   @relation(fields: [envelopeSetId], references: [id], onDelete: Cascade)
+  transactions         Transaction[]
+  transfersTo          Transaction[] @relation("TransferToEnvelope")
+
+  @@index([envelopeSetId, position])
+}
+
+/// Monthly budget allocation for an envelope.
+/// amountInPaise: integer representing paise (₹1 = 100 paise)
+model Allocation {
+  id            String   @id @default(cuid())
+  envelopeId    String
+  /// 1–12
+  month         Int
+  /// e.g. 2025
+  year          Int
+  /// Stored in paise (never floats). ₹10.50 → 1050
+  amountInPaise Int      @default(0)
+  envelope      Envelope @relation(fields: [envelopeId], references: [id], onDelete: Cascade)
+
+  @@unique([envelopeId, month, year])
+  @@index([envelopeId, year, month])
+}
+
+/// Financial transaction (income, expense, or transfer).
+/// amountInPaise: always positive; type determines direction.
+model Transaction {
+  id                  String          @id @default(cuid())
+  householdId         String
+  envelopeId          String?
+  /// For TRANSFER: the destination envelope
+  toEnvelopeId        String?
+  date                DateTime
+  /// INCOME | EXPENSE | TRANSFER
+  type                TransactionType
+  /// Stored in paise (never floats)
+  amountInPaise       Int
+  payee               String?
+  notes               String?
+  isRecurring         Boolean         @default(false)
+  /// Day of month to auto-generate (1–28)
+  recurringDayOfMonth Int?
+  /// Track which transactions were auto-generated from a recurring template
+  recurringParentId   String?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+  /// Account this transaction was made from (optional)
+  accountId           String?
+  /// For account-to-account transfers: the destination account
+  toAccountId         String?
+  account             Account?        @relation("TransactionAccount", fields: [accountId], references: [id])
+  envelope            Envelope?       @relation(fields: [envelopeId], references: [id])
+  household           Household       @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  toAccount           Account?        @relation("TransactionToAccount", fields: [toAccountId], references: [id])
+  toEnvelope          Envelope?       @relation("TransferToEnvelope", fields: [toEnvelopeId], references: [id])
+
+  @@index([householdId, date])
+  @@index([envelopeId, date])
+  @@index([accountId, date])
+}
+
+enum MemberRole {
+  OWNER
+  MEMBER
+}
+
+enum AccountType {
+  CHECKING
+  SAVINGS
+  CASH
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  TRANSFER
+}
