@@ -12,11 +12,10 @@ import { Pool } from 'pg';
 import { PrismaClient } from '../generated/prisma/client';
 
 const globalForPrisma = globalThis as unknown as {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  prisma: any;
+  prisma: PrismaClient | undefined;
 };
 
-function createPrismaClient() {
+function createPrismaClient(): PrismaClient {
   // For Prisma Postgres URLs (`prisma+postgres://...`), we need to extract
   // the underlying postgres URL from the API key's base64 payload.
   // For standard `postgresql://` URLs, we use them directly.
@@ -40,13 +39,16 @@ function createPrismaClient() {
   const pool = new Pool({ connectionString });
   const adapter = new PrismaPg(pool);
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return new (PrismaClient as any)({
+  const ClientConstructor = PrismaClient as unknown as new (
+    options: unknown,
+  ) => PrismaClient;
+  return new ClientConstructor({
     adapter,
     log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
   });
 }
 
-export const prisma = globalForPrisma.prisma ?? createPrismaClient();
+export const prisma: PrismaClient =
+  globalForPrisma.prisma ?? createPrismaClient();
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;

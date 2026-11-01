@@ -24,7 +24,10 @@ import {
 } from '@budgetcap/ui/icons';
 import { cn } from '@budgetcap/ui/lib/utils';
 import { AnimatePresence, motion } from '@budgetcap/ui/motion';
-import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useServerAccounts } from '@/hooks/use-server-accounts';
+import { isDemoMode } from '@/lib/auth-client';
 import { accountCards, walletBalance } from '@/lib/seed';
 
 type AddState = 'idle' | 'form' | 'adding' | 'success';
@@ -81,8 +84,50 @@ const newCardOptions = [
 ];
 
 export function AccountCards() {
-  const [cards, setCards] = useState(initialCards);
-  const [order, setOrder] = useState(() => initialCards.map((_, i) => i));
+  const isDemo = isDemoMode();
+  const { data: serverAccounts } = useServerAccounts();
+
+  const realCards = useMemo(() => {
+    if (!serverAccounts || serverAccounts.length === 0) return [];
+    return serverAccounts.map((sa) => ({
+      id: sa.id,
+      label: sa.name,
+      balance: (sa.balanceInPaise / 100).toLocaleString('en-IN', {
+        minimumFractionDigits: 2,
+      }),
+      currency: '₹',
+      variant: 'default' as const,
+      style:
+        sa.type === 'CHECKING'
+          ? 'bg-primary text-primary-foreground'
+          : sa.type === 'SAVINGS'
+            ? 'bg-emerald-600 text-white'
+            : 'bg-muted text-foreground ring-1 ring-border',
+      icon: <CreditCardIcon className="size-5 opacity-30" />,
+      chipColor: 'bg-white/20',
+      last4: sa.id.slice(-4),
+    }));
+  }, [serverAccounts]);
+
+  const [cards, setCards] = useState<typeof initialCards>(() =>
+    isDemo ? initialCards : [],
+  );
+  const [order, setOrder] = useState<number[]>(() =>
+    isDemo ? initialCards.map((_, i) => i) : [],
+  );
+
+  useEffect(() => {
+    if (!isDemo) {
+      setCards(realCards);
+      setOrder(realCards.map((_, i) => i));
+    }
+  }, [isDemo, realCards]);
+
+  const totalRealBalance = useMemo(() => {
+    if (!serverAccounts) return 0;
+    return serverAccounts.reduce((acc, a) => acc + a.balanceInPaise, 0) / 100;
+  }, [serverAccounts]);
+
   const [addState, setAddState] = useState<AddState>('idle');
   const [newCardType, setNewCardType] = useState('savings');
   const [newCardName, setNewCardName] = useState('');
@@ -135,70 +180,87 @@ export function AccountCards() {
       <CardContent className="flex flex-col gap-5 pt-6">
         <AnimatePresence mode="wait">
           {addState === 'idle' ? (
-            <motion.div
-              key="cards"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-            >
-              {/* Stacked cards */}
-              <div className="relative h-[200px]">
-                {order.map((cardIndex, stackPos) => {
-                  const c = cards[cardIndex];
-                  if (!c) return null;
-                  const isFront = stackPos === order.length - 1;
-                  const maxOffset = 48 / Math.max(order.length - 1, 1);
-                  return (
-                    <motion.button
-                      key={c.id}
-                      onClick={cycle}
-                      layout
-                      animate={{
-                        y: stackPos * Math.min(maxOffset, 16),
-                        scale:
-                          1 -
-                          (order.length - 1 - stackPos) *
-                            (0.12 / Math.max(order.length - 1, 1)),
-                        zIndex: stackPos,
-                      }}
-                      transition={{
-                        type: 'spring',
-                        stiffness: 400,
-                        damping: 28,
-                      }}
-                      className={cn(
-                        'absolute inset-x-0 flex h-[152px] cursor-pointer flex-col justify-between rounded-2xl px-5 py-4',
-                        c.style,
-                        isFront ? 'shadow-xl' : 'shadow-md',
-                      )}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm font-semibold tracking-wide">
-                          {c.label}
-                        </span>
-                        {c.icon}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <div
-                          className={cn('h-7 w-10 rounded-md', c.chipColor)}
-                        />
-                        <NfcIcon className="size-4 opacity-20" />
-                      </div>
-                      <div className="flex items-end justify-between">
-                        <span className="font-mono text-[10px] tracking-widest opacity-40">
-                          **** {c.last4}
-                        </span>
-                        <p className="text-xl font-bold tabular-nums tracking-tight">
-                          {c.currency === 'BTC'
-                            ? `${c.balance} ${c.currency}`
-                            : `${c.currency}${c.balance}`}
-                        </p>
-                      </div>
-                    </motion.button>
-                  );
-                })}
+            cards.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-8 text-center">
+                <CreditCardIcon className="size-8 text-muted-foreground/50 mb-2" />
+                <p className="text-sm font-semibold">No accounts linked</p>
+                <p className="text-xs text-muted-foreground mb-3">
+                  Add your checking or savings account
+                </p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  render={<Link href="/accounts" />}
+                >
+                  Add Account
+                </Button>
               </div>
-            </motion.div>
+            ) : (
+              <motion.div
+                key="cards"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+              >
+                {/* Stacked cards */}
+                <div className="relative h-[200px]">
+                  {order.map((cardIndex, stackPos) => {
+                    const c = cards[cardIndex];
+                    if (!c) return null;
+                    const isFront = stackPos === order.length - 1;
+                    const maxOffset = 48 / Math.max(order.length - 1, 1);
+                    return (
+                      <motion.button
+                        key={c.id}
+                        onClick={cycle}
+                        layout
+                        animate={{
+                          y: stackPos * Math.min(maxOffset, 16),
+                          scale:
+                            1 -
+                            (order.length - 1 - stackPos) *
+                              (0.12 / Math.max(order.length - 1, 1)),
+                          zIndex: stackPos,
+                        }}
+                        transition={{
+                          type: 'spring',
+                          stiffness: 400,
+                          damping: 28,
+                        }}
+                        className={cn(
+                          'absolute inset-x-0 flex h-[152px] cursor-pointer flex-col justify-between rounded-2xl px-5 py-4',
+                          c.style,
+                          isFront ? 'shadow-xl' : 'shadow-md',
+                        )}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-semibold tracking-wide">
+                            {c.label}
+                          </span>
+                          {c.icon}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div
+                            className={cn('h-7 w-10 rounded-md', c.chipColor)}
+                          />
+                          <NfcIcon className="size-4 opacity-20" />
+                        </div>
+                        <div className="flex items-end justify-between">
+                          <span className="font-mono text-[10px] tracking-widest opacity-40">
+                            **** {c.last4}
+                          </span>
+                          <p className="text-xl font-bold tabular-nums tracking-tight">
+                            {c.currency === 'BTC'
+                              ? `${c.balance} ${c.currency}`
+                              : `${c.currency}${c.balance}`}
+                          </p>
+                        </div>
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            )
           ) : (
             <motion.div
               key="add-flow"
@@ -293,17 +355,24 @@ export function AccountCards() {
         {/* Wallet balance */}
         <div className="space-y-1.5 border-t pt-5">
           <p className="text-xs font-medium text-muted-foreground">
-            Wallet Balance
+            Total Account Balance
           </p>
           <p className="text-3xl font-bold tabular-nums tracking-tight">
-            $
-            {walletBalance.amount.toLocaleString('en-US', {
-              minimumFractionDigits: 2,
-            })}
+            {!isDemo
+              ? `₹${totalRealBalance.toLocaleString('en-IN', {
+                  minimumFractionDigits: 2,
+                })}`
+              : `$${walletBalance.amount.toLocaleString('en-US', {
+                  minimumFractionDigits: 2,
+                })}`}
           </p>
           <div className="flex items-center gap-1.5 text-sm font-medium text-emerald-600 dark:text-emerald-400">
             <TrendingUpIcon className="size-4" />
-            <span>+{walletBalance.changePercent}% this month</span>
+            <span>
+              {!isDemo
+                ? 'Live balance'
+                : `+${walletBalance.changePercent}% this month`}
+            </span>
           </div>
         </div>
       </CardContent>

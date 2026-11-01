@@ -14,6 +14,9 @@
   "scripts": {
     "prepare": "husky",
     "dev": "turbo run dev",
+    "dev:server": "pnpm --prefix ../budgetcap-server dev",
+    "server:test": "pnpm --prefix ../budgetcap-server test",
+    "server:build": "pnpm --prefix ../budgetcap-server build",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "lint": "biome check .",

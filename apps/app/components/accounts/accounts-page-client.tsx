@@ -6,6 +6,11 @@ import { AccountCard } from '@/components/accounts/account-grid';
 import { AccountSummary } from '@/components/accounts/account-summary';
 import { AddAccount } from '@/components/accounts/add-account';
 import { EmptyState } from '@/components/empty-state';
+import {
+  useCreateServerAccount,
+  useServerAccounts,
+} from '@/hooks/use-server-accounts';
+import { isDemoMode } from '@/lib/auth-client';
 import { type BankAccount, bankAccounts } from '@/lib/seed';
 
 const filterTabs = [
@@ -19,8 +24,49 @@ const filterTabs = [
 type AccountType = (typeof filterTabs)[number]['value'];
 
 export function AccountsPageClient() {
+  const isDemo = isDemoMode();
   const [selectedType, setSelectedType] = useState<AccountType>('all');
-  const [accounts, setAccounts] = useState<BankAccount[]>(bankAccounts);
+  const [localAccounts, setAccounts] = useState<BankAccount[]>(() =>
+    isDemo ? bankAccounts : [],
+  );
+
+  const { data: serverAccounts } = useServerAccounts();
+  const createAccountMutation = useCreateServerAccount();
+
+  const accounts = useMemo<BankAccount[]>(() => {
+    if (serverAccounts && serverAccounts.length > 0) {
+      return serverAccounts.map((sa) => {
+        const typeKey =
+          sa.type.toLowerCase() === 'cash'
+            ? 'checking'
+            : (sa.type.toLowerCase() as BankAccount['type']);
+        return {
+          id: sa.id,
+          name: sa.name,
+          type: typeKey,
+          institution: sa.name,
+          institutionLogo: '/logos/chase-com.png',
+          accountNumber: `****${sa.id.slice(-4)}`,
+          balance: sa.balanceInPaise / 100,
+          currency: '₹',
+          change: 0,
+          changePercent: 0,
+          lastActivity: 'Active',
+          color:
+            sa.type === 'CHECKING'
+              ? 'bg-blue-500'
+              : sa.type === 'SAVINGS'
+                ? 'bg-emerald-500'
+                : 'bg-violet-500',
+        };
+      });
+    }
+    return isDemo
+      ? localAccounts.length > 0
+        ? localAccounts
+        : bankAccounts
+      : localAccounts;
+  }, [serverAccounts, localAccounts, isDemo]);
 
   const filtered = useMemo(
     () =>
@@ -32,6 +78,13 @@ export function AccountsPageClient() {
 
   function handleAddAccount(account: BankAccount) {
     setAccounts((prev) => [...prev, account]);
+
+    // Persist to server if active
+    createAccountMutation.mutate({
+      name: account.name,
+      type: account.type === 'savings' ? 'SAVINGS' : 'CHECKING',
+      openingBalanceInPaise: Math.round((account.balance || 0) * 100),
+    });
   }
 
   return (

@@ -31,6 +31,8 @@ import {
 import { cn } from '@budgetcap/ui/lib/utils';
 import { AnimatePresence, motion } from '@budgetcap/ui/motion';
 import { useEffect, useState } from 'react';
+import { useServerBudget } from '@/hooks/use-server-budget';
+import { isDemoMode } from '@/lib/auth-client';
 import {
   type Envelope,
   type EnvelopeColor,
@@ -709,8 +711,48 @@ type FilterType = 'all' | 'on-track' | 'over' | 'full';
 // ── Main Envelope Page Client ─────────────────────────────────────────────────
 
 export function EnvelopePageClient() {
-  const [list, setList] = useState<Envelope[]>(seedEnvelopes);
-  const [groups, setGroups] = useState<EnvelopeGroup[]>(seedGroups);
+  const isDemo = isDemoMode();
+  const { data: serverBudget } = useServerBudget();
+
+  const [list, setList] = useState<Envelope[]>(() =>
+    isDemo ? seedEnvelopes : [],
+  );
+  const [groups, setGroups] = useState<EnvelopeGroup[]>(() =>
+    isDemo ? seedGroups : [],
+  );
+
+  useEffect(() => {
+    if (!isDemo && serverBudget && serverBudget.length > 0) {
+      const realGroups: EnvelopeGroup[] = serverBudget.map((set) => ({
+        id: set.id,
+        name: set.name,
+        color: 'blue' as const,
+        envelopeIds: set.envelopes.map((e) => e.id),
+        createdAt: new Date().toISOString(),
+      }));
+
+      const realList: Envelope[] = serverBudget.flatMap((set) =>
+        set.envelopes.map((e) => ({
+          id: e.id,
+          name: e.name,
+          budgeted: e.allocatedPaise / 100,
+          spent: e.spentPaise / 100,
+          available: e.availablePaise / 100,
+          currency: 'INR',
+          createdAt: new Date().toISOString(),
+          icon: 'home' as const,
+          color: 'blue' as const,
+          period: 'monthly' as const,
+          groupId: set.id,
+          notes: '',
+        })),
+      );
+
+      setGroups(realGroups);
+      setList(realList);
+    }
+  }, [isDemo, serverBudget]);
+
   const [filter, setFilter] = useState<FilterType>('all');
   const [search, setSearch] = useState('');
   const [size, setSize] = useState<CardSize>('md');

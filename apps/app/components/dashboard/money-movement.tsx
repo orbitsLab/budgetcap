@@ -28,6 +28,8 @@ import {
 } from '@budgetcap/ui/components/select';
 import { ArrowDownLeftIcon, ArrowUpRightIcon } from '@budgetcap/ui/icons';
 import { useMemo, useState } from 'react';
+import { useServerTransactions } from '@/hooks/use-server-transactions';
+import { isDemoMode } from '@/lib/auth-client';
 import { moneyMovementByPeriod } from '@/lib/seed';
 
 const chartConfig = {
@@ -44,14 +46,55 @@ const chartConfig = {
 type Period = keyof typeof moneyMovementByPeriod;
 
 export function MoneyMovement() {
+  const isDemo = isDemoMode();
+  const { data: serverTransactions } = useServerTransactions();
   const [period, setPeriod] = useState<Period>('7d');
-  const data = moneyMovementByPeriod[period];
+  const data = useMemo(
+    () => (isDemo ? moneyMovementByPeriod[period] : []),
+    [isDemo, period],
+  );
 
   const totals = useMemo(() => {
+    if (!isDemo) {
+      if (!serverTransactions || serverTransactions.length === 0) {
+        return { in: 0, out: 0, net: 0 };
+      }
+      const inTotal =
+        serverTransactions
+          .filter((t) => t.type === 'INCOME')
+          .reduce((s, t) => s + t.amountInPaise, 0) / 100;
+      const outTotal =
+        serverTransactions
+          .filter((t) => t.type === 'EXPENSE')
+          .reduce((s, t) => s + t.amountInPaise, 0) / 100;
+      return { in: inTotal, out: outTotal, net: inTotal - outTotal };
+    }
     const inTotal = data.reduce((s, d) => s + d.moneyIn, 0);
     const outTotal = data.reduce((s, d) => s + d.moneyOut, 0);
     return { in: inTotal, out: outTotal, net: inTotal - outTotal };
-  }, [data]);
+  }, [data, isDemo, serverTransactions]);
+
+  if (!isDemo && (!serverTransactions || serverTransactions.length === 0)) {
+    return (
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
+          <CardTitle className="text-base font-semibold">
+            Money Movement
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
+            <ArrowUpRightIcon className="size-8 text-muted-foreground/40 mb-2" />
+            <p className="text-sm font-semibold">No cash movement recorded</p>
+            <p className="text-xs text-muted-foreground">
+              Logging income and envelope expenses will track cash flow trends
+              here.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card>

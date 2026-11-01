@@ -32,6 +32,9 @@ import type { DateRange } from '@budgetcap/ui/date-react';
 import { CalendarIcon } from '@budgetcap/ui/icons';
 import { cn } from '@budgetcap/ui/lib/utils';
 import { useMemo, useState } from 'react';
+import { useServerBudget } from '@/hooks/use-server-budget';
+import { useServerTransactions } from '@/hooks/use-server-transactions';
+import { isDemoMode } from '@/lib/auth-client';
 import { financialOverview } from '@/lib/seed';
 
 function SquareDot({
@@ -83,6 +86,10 @@ const monthIndex: Record<string, number> = {
 };
 
 export function FinancialOverview() {
+  const isDemo = isDemoMode();
+  const { data: serverBudget } = useServerBudget();
+  const { data: serverTransactions } = useServerTransactions();
+
   const [date, setDate] = useState<DateRange | undefined>({
     from: new Date(2026, 0, 1),
     to: new Date(2026, 11, 31),
@@ -108,6 +115,58 @@ export function FinancialOverview() {
     const last = filteredData.reduce((s, d) => s + d.lastYear, 0);
     return { current, last };
   }, [filteredData]);
+
+  if (!isDemo && (!serverTransactions || serverTransactions.length === 0)) {
+    const totalEnvelopes =
+      serverBudget?.reduce((acc, s) => acc + s.envelopes.length, 0) ?? 0;
+    const totalAllocated =
+      serverBudget?.reduce(
+        (acc, s) =>
+          acc + s.envelopes.reduce((eAcc, e) => eAcc + e.allocatedPaise, 0),
+        0,
+      ) ?? 0;
+
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base font-semibold">
+            Budget & Envelope Overview
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-2">
+            <div className="rounded-xl border p-4 bg-muted/20">
+              <p className="text-xs text-muted-foreground">Active Envelopes</p>
+              <p className="text-2xl font-bold mt-1">{totalEnvelopes}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Budget categories configured
+              </p>
+            </div>
+            <div className="rounded-xl border p-4 bg-muted/20">
+              <p className="text-xs text-muted-foreground">Monthly Allocated</p>
+              <p className="text-2xl font-bold mt-1 text-primary">
+                ₹{(totalAllocated / 100).toLocaleString()}
+              </p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Total envelope budget
+              </p>
+            </div>
+            <div className="rounded-xl border p-4 bg-muted/20">
+              <p className="text-xs text-muted-foreground">
+                Total Spent This Month
+              </p>
+              <p className="text-2xl font-bold mt-1 text-emerald-600 dark:text-emerald-400">
+                ₹0.00
+              </p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                100% of budget available
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card>

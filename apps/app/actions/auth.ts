@@ -27,7 +27,7 @@ export type RegisterState = {
 };
 
 export async function registerUser(
-  prevState: RegisterState,
+  _prevState: RegisterState,
   formData: FormData,
 ): Promise<RegisterState> {
   const raw = {
@@ -53,7 +53,7 @@ export async function registerUser(
   const passwordHash = await bcrypt.hash(password, 12);
 
   // Create User + Household + HouseholdMember in a transaction
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // biome-ignore lint/suspicious/noExplicitAny: transaction client typing
   await prisma.$transaction(async (tx: any) => {
     const user = await tx.user.create({
       data: { name, email, passwordHash },
@@ -77,7 +77,7 @@ export type LoginState = {
 };
 
 export async function loginUser(
-  prevState: LoginState,
+  _prevState: LoginState,
   formData: FormData,
 ): Promise<LoginState> {
   try {
@@ -125,7 +125,7 @@ const setPasswordSchema = z
  * Set a password for an OAuth-only user (no passwordHash yet).
  */
 export async function setPassword(
-  prevState: PasswordActionState,
+  _prevState: PasswordActionState,
   formData: FormData,
 ): Promise<PasswordActionState> {
   const session = await auth();
@@ -171,7 +171,7 @@ const changePasswordSchema = z
  * Change password for a user who already has one (credentials user).
  */
 export async function changePassword(
-  prevState: PasswordActionState,
+  _prevState: PasswordActionState,
   formData: FormData,
 ): Promise<PasswordActionState> {
   const session = await auth();

@@ -2,7 +2,7 @@ import { PrismaAdapter } from '@auth/prisma-adapter';
 import { prisma } from '@budgetcap/db/client';
 import bcrypt from 'bcrypt';
 import NextAuth from 'next-auth';
-import type { Adapter } from 'next-auth/adapters';
+import type { Adapter, AdapterAccount, AdapterUser } from 'next-auth/adapters';
 import Credentials from 'next-auth/providers/credentials';
 import Google from 'next-auth/providers/google';
 import { z } from 'zod';
@@ -28,23 +28,29 @@ function customPrismaAdapter(): Adapter {
     // ── OAuth account table overrides ─────────────────────────────────────
     // The base adapter looks for `prisma.account`, but this project already
     // has a financial Account model. We redirect all calls to `oAuthAccount`.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    linkAccount: (data: any) => (prisma as any).oAuthAccount.create({ data }),
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    unlinkAccount: (partialAccount: any) =>
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (prisma as any).oAuthAccount.delete({
+    linkAccount: (data: AdapterAccount) =>
+      prisma.oAuthAccount.create({
+        data: data as unknown as Parameters<
+          typeof prisma.oAuthAccount.create
+        >[0]['data'],
+      }) as unknown as AdapterAccount,
+    unlinkAccount: (partialAccount: {
+      provider: string;
+      providerAccountId: string;
+    }) =>
+      prisma.oAuthAccount.delete({
         where: {
           provider_providerAccountId: {
             provider: partialAccount.provider,
             providerAccountId: partialAccount.providerAccountId,
           },
         },
-      }),
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    getUserByAccount: async (providerAccount: any) => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const account = await (prisma as any).oAuthAccount.findUnique({
+      }) as unknown as AdapterAccount,
+    getUserByAccount: async (providerAccount: {
+      provider: string;
+      providerAccountId: string;
+    }) => {
+      const account = await prisma.oAuthAccount.findUnique({
         where: {
           provider_providerAccountId: {
             provider: providerAccount.provider,
@@ -53,7 +59,7 @@ function customPrismaAdapter(): Adapter {
         },
         include: { user: true },
       });
-      return account?.user ?? null;
+      return (account?.user as unknown as AdapterUser) ?? null;
     },
 
     // ── New-user hook ──────────────────────────────────────────────────────
@@ -61,10 +67,12 @@ function customPrismaAdapter(): Adapter {
     // the FK constraint on Household.ownerId is satisfied here. The `signIn`
     // callback fires BEFORE the user is persisted, which is why the FK
     // violation happened there.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    createUser: async (data: any) => {
+    createUser: async (data: AdapterUser) => {
       // Let the base adapter insert the user first.
-      const user = await base.createUser!(data);
+      const user = await base.createUser?.(data);
+      if (!user) {
+        throw new Error('Failed to create user');
+      }
 
       // Auto-create a household for every brand-new OAuth user.
       const household = await prisma.household.create({
@@ -74,7 +82,11 @@ function customPrismaAdapter(): Adapter {
         },
       });
       await prisma.householdMember.create({
-        data: { householdId: household.id, userId: user.id, role: 'OWNER' },
+        data: {
+          householdId: household.id,
+          userId: user.id,
+          role: 'OWNER',
+        },
       });
 
       return user;
@@ -114,8 +126,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   providers: [
     Google({
-      clientId: process.env.GOOGLE_CLIENT_ID!,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+      clientId: process.env.GOOGLE_CLIENT_ID ?? '',
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '',
       // Allow users who registered with email/password to also sign in via
       // Google using the same address. Without this, NextAuth throws
       // OAuthAccountNotLinked when the email already exists in the DB.
@@ -134,7 +146,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const { email, password } = parsed.data;
 
         const user = await prisma.user.findUnique({ where: { email } });
-        if (!user || !user.passwordHash) return null;
+        if (!user?.passwordHash) return null;
 
         const passwordMatch = await bcrypt.compare(password, user.passwordHash);
         if (!passwordMatch) return null;

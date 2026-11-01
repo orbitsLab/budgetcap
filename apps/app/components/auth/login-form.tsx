@@ -12,12 +12,20 @@ import {
 import { Input } from '@budgetcap/ui/components/input';
 import { Label } from '@budgetcap/ui/components/label';
 import { toast } from '@budgetcap/ui/components/toast';
-import { Loader2, LogIn } from '@budgetcap/ui/icons';
+import { Loader2, LogIn, Sparkles } from '@budgetcap/ui/icons';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signIn } from 'next-auth/react';
-import { useActionState, useEffect, useTransition } from 'react';
+import { useActionState, useEffect, useState, useTransition } from 'react';
 import { LoginState, loginUser } from '@/actions/auth';
+import { api } from '@/lib/api';
+import {
+  hasCompletedOnboarding,
+  type LoginResponse,
+  loginAsDemoUser,
+  saveAuthSession,
+  setDemoMode,
+} from '@/lib/auth-client';
 
 const initialState: LoginState = {};
 
@@ -55,25 +63,61 @@ export default function LoginForm() {
   const [state, action, isPending] = useActionState(loginUser, initialState);
   const [isGooglePending, startGoogleTransition] = useTransition();
 
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+
   useEffect(() => {
     if (state?.success) {
-      // Session cookie is set — navigate client-side so the cookie is sent
-      router.push('/budget');
-      router.refresh(); // ensure server components re-read the new session
+      setDemoMode(false);
+      const targetRoute = hasCompletedOnboarding() ? '/budget' : '/onboarding';
+
+      // Sync token with NestJS backend if reachable
+      if (emailInput && passwordInput) {
+        api
+          .post<LoginResponse>('/api/auth/login', {
+            email: emailInput,
+            password: passwordInput,
+          })
+          .then((res) => {
+            if (res?.accessToken) {
+              saveAuthSession(res);
+            }
+          })
+          .catch((err) => {
+            console.warn('Backend token sync omitted:', err);
+          })
+          .finally(() => {
+            router.push(targetRoute);
+            router.refresh();
+          });
+      } else {
+        router.push(targetRoute);
+        router.refresh();
+      }
     }
     if (state?.errors?._form) {
       toast.add({
         title: 'Login failed',
         description: state.errors._form[0],
-        variant: 'destructive',
       });
     }
-  }, [state, router]);
+  }, [state, router, emailInput, passwordInput]);
 
   function handleGoogleSignIn() {
+    setDemoMode(false);
     startGoogleTransition(async () => {
-      await signIn('google', { callbackUrl: '/budget' });
+      await signIn('google', { callbackUrl: '/onboarding' });
     });
+  }
+
+  function handleDemoSignIn() {
+    loginAsDemoUser();
+    toast.add({
+      title: 'Demo Mode Activated',
+      description: 'Signed in as Demo User with full fintech data.',
+    });
+    router.push('/dashboard');
+    router.refresh();
   }
 
   return (
@@ -130,6 +174,8 @@ export default function LoginForm() {
               type="email"
               placeholder="you@example.com"
               autoComplete="email"
+              value={emailInput}
+              onChange={(e) => setEmailInput(e.target.value)}
               required
             />
           </div>
@@ -142,6 +188,8 @@ export default function LoginForm() {
               type="password"
               placeholder="••••••••"
               autoComplete="current-password"
+              value={passwordInput}
+              onChange={(e) => setPasswordInput(e.target.value)}
               required
             />
           </div>
@@ -167,7 +215,25 @@ export default function LoginForm() {
             )}
           </Button>
 
-          <p className="text-center text-sm text-muted-foreground">
+          <div className="w-full flex items-center gap-2 my-1">
+            <div className="flex-1 h-px bg-border" />
+            <span className="text-[11px] text-muted-foreground uppercase font-medium tracking-wider">
+              or preview
+            </span>
+            <div className="flex-1 h-px bg-border" />
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full gap-2 border-dashed hover:border-primary/50 hover:bg-primary/5"
+            onClick={handleDemoSignIn}
+          >
+            <Sparkles className="size-4 text-amber-500 dark:text-amber-400" />
+            Explore Demo Mode
+          </Button>
+
+          <p className="text-center text-sm text-muted-foreground mt-1">
             Don&apos;t have an account?{' '}
             <Link
               href="/register"

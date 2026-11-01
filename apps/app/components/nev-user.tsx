@@ -29,6 +29,7 @@ import {
 } from '@budgetcap/ui/icons';
 
 import Link from 'next/link';
+import { clearAuthSession, isDemoMode } from '@/lib/auth-client';
 
 export function NavUser({
   user,
@@ -40,6 +41,7 @@ export function NavUser({
   };
 }) {
   const { isMobile } = useSidebar();
+  const isDemo = isDemoMode();
 
   return (
     <SidebarMenu>
@@ -55,7 +57,14 @@ export function NavUser({
               <AvatarFallback>AG</AvatarFallback>
             </Avatar>
             <div className="grid flex-1 text-left text-sm leading-tight">
-              <span className="truncate font-medium">{user.name}</span>
+              <div className="flex items-center gap-1.5">
+                <span className="truncate font-medium">{user.name}</span>
+                {isDemo && (
+                  <span className="rounded bg-amber-500/10 px-1 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                    Demo
+                  </span>
+                )}
+              </div>
               <span className="truncate text-xs">{user.email}</span>
             </div>
             <ChevronsUpDownIcon className="ml-auto size-4" />
@@ -74,7 +83,14 @@ export function NavUser({
                     <AvatarFallback>AG</AvatarFallback>
                   </Avatar>
                   <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-medium">{user.name}</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate font-medium">{user.name}</span>
+                      {isDemo && (
+                        <span className="rounded bg-amber-500/10 px-1 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                          Demo
+                        </span>
+                      )}
+                    </div>
                     <span className="truncate text-xs">{user.email}</span>
                   </div>
                 </div>
@@ -99,9 +115,12 @@ export function NavUser({
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem render={<Link href="/sign-in" />}>
+            <DropdownMenuItem
+              render={<Link href="/login" />}
+              onClick={() => clearAuthSession()}
+            >
               <LogOutIcon />
-              Log out
+              {isDemo ? 'Exit Demo Mode' : 'Log out'}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -5,9 +5,12 @@ import { TransactionActions } from '@/components/transactions/transaction-action
 import { TransactionFilters } from '@/components/transactions/transaction-filters';
 import { TransactionSummary } from '@/components/transactions/transaction-summary';
 import { TransactionTable } from '@/components/transactions/transaction-table';
+import { useServerTransactions } from '@/hooks/use-server-transactions';
+import { isDemoMode } from '@/lib/auth-client';
 import { type FullTransaction, fullTransactions } from '@/lib/seed';
 
 export function TransactionsPageClient() {
+  const isDemo = isDemoMode();
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -15,13 +18,41 @@ export function TransactionsPageClient() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
+  const { data: serverTransactions } = useServerTransactions();
+
+  const sourceData = useMemo<FullTransaction[]>(() => {
+    if (serverTransactions && serverTransactions.length > 0) {
+      return serverTransactions.map((st) => {
+        const isIncome = st.type === 'INCOME';
+        const val = st.amountInPaise / 100;
+        return {
+          id: st.id,
+          merchant: st.payee || 'Transaction',
+          transactionId: `TX_${st.id.slice(-6).toUpperCase()}`,
+          amount: isIncome ? val : -val,
+          date: new Date(st.date).toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          }),
+          logo: '/logos/cash-app-com.png',
+          category: st.type === 'TRANSFER' ? 'Transfer' : 'General',
+          status: 'completed',
+          type: isIncome ? 'income' : 'expense',
+          notes: st.notes ?? undefined,
+        };
+      });
+    }
+    return isDemo ? fullTransactions : [];
+  }, [serverTransactions, isDemo]);
+
   const categories = useMemo(() => {
-    const cats = new Set(fullTransactions.map((t) => t.category));
+    const cats = new Set(sourceData.map((t) => t.category));
     return Array.from(cats).sort();
-  }, []);
+  }, [sourceData]);
 
   const filteredData = useMemo(() => {
-    let data: FullTransaction[] = fullTransactions;
+    let data: FullTransaction[] = sourceData;
 
     if (search) {
       const q = search.toLowerCase();
@@ -46,7 +77,7 @@ export function TransactionsPageClient() {
     }
 
     return data;
-  }, [search, categoryFilter, statusFilter, typeFilter]);
+  }, [search, categoryFilter, statusFilter, typeFilter, sourceData]);
 
   function handleExport() {
     const selected = fullTransactions.filter((t) => selectedIds.has(t.id));

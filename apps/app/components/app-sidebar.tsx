@@ -18,13 +18,14 @@ import {
   LayoutDashboardIcon,
   LifeBuoyIcon,
   MailIcon,
-  SendIcon,
   SettingsIcon,
   TargetIcon,
   WalletIcon,
 } from '@budgetcap/ui/icons';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { getStoredUser } from '@/lib/auth-client';
 import { NavMain } from './nav-main';
 import { NavSecondary } from './nav-secondary';
 import { NavUser } from './nev-user';
@@ -46,7 +47,11 @@ const data = {
     { title: 'Cards', url: '/cards', icon: <CreditCardIcon /> },
   ],
   navMoney: [
-    { title: 'Transfers', url: '/transfers', icon: <SendIcon /> },
+    {
+      title: 'Transactions & Transfers',
+      url: '/transfers',
+      icon: <ArrowLeftRightIcon />,
+    },
     { title: 'Budget', url: '/budget', icon: <Coins /> },
     { title: 'Envelopes', url: '/envelopes', icon: <MailIcon /> },
     { title: 'Goals', url: '/goals', icon: <TargetIcon /> },
@@ -68,6 +73,29 @@ const data = {
 };
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+  const [user, setUser] = useState(data.user);
+
+  useEffect(() => {
+    function syncUser() {
+      const stored = getStoredUser();
+      if (stored) {
+        setUser({
+          name: stored.name || stored.email.split('@')[0],
+          email: stored.email,
+          avatar: '/avatars/user.jpg',
+        });
+      }
+    }
+
+    syncUser();
+    window.addEventListener('budgetcap_auth_change', syncUser);
+    window.addEventListener('storage', syncUser);
+    return () => {
+      window.removeEventListener('budgetcap_auth_change', syncUser);
+      window.removeEventListener('storage', syncUser);
+    };
+  }, []);
+
   return (
     <Sidebar variant="inset" {...props}>
       <SidebarHeader>
@@ -99,7 +127,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <NavSecondary items={data.navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={data.user} />
+        <NavUser user={user} />
       </SidebarFooter>
     </Sidebar>
   );

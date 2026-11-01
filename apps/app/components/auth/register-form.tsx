@@ -12,12 +12,17 @@ import {
 import { Input } from '@budgetcap/ui/components/input';
 import { Label } from '@budgetcap/ui/components/label';
 import { toast } from '@budgetcap/ui/components/toast';
-import { Loader2, UserPlus } from '@budgetcap/ui/icons';
+import { Loader2, Sparkles, UserPlus } from '@budgetcap/ui/icons';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 import { useActionState, useEffect, useTransition } from 'react';
 import { RegisterState, registerUser } from '@/actions/auth';
+import {
+  loginAsDemoUser,
+  setDemoMode,
+  setOnboardingCompleted,
+} from '@/lib/auth-client';
 
 const initialState: RegisterState = {};
 
@@ -62,19 +67,31 @@ export default function RegisterForm() {
 
   useEffect(() => {
     if (state?.success) {
+      setDemoMode(false);
+      setOnboardingCompleted(false);
       toast.add({
         title: 'Account created! Please sign in.',
-        description: 'You can now log in with your new account.',
-        variant: 'success',
+        description: 'You can now log in and complete your setup.',
       });
       router.push('/login');
     }
   }, [state, router]);
 
   function handleGoogleSignUp() {
+    setDemoMode(false);
     startGoogleTransition(async () => {
-      await signIn('google', { callbackUrl: '/budget' });
+      await signIn('google', { callbackUrl: '/onboarding' });
     });
+  }
+
+  function handleDemoSignIn() {
+    loginAsDemoUser();
+    toast.add({
+      title: 'Demo Mode Activated',
+      description: 'Signed in as Demo User with pre-loaded fintech data.',
+    });
+    router.push('/dashboard');
+    router.refresh();
   }
 
   return (
@@ -198,7 +215,25 @@ export default function RegisterForm() {
             )}
           </Button>
 
-          <p className="text-center text-sm text-muted-foreground">
+          <div className="w-full flex items-center gap-2 my-1">
+            <div className="flex-1 h-px bg-border" />
+            <span className="text-[11px] text-muted-foreground uppercase font-medium tracking-wider">
+              or preview
+            </span>
+            <div className="flex-1 h-px bg-border" />
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full gap-2 border-dashed hover:border-primary/50 hover:bg-primary/5"
+            onClick={handleDemoSignIn}
+          >
+            <Sparkles className="size-4 text-amber-500 dark:text-amber-400" />
+            Explore Demo Mode
+          </Button>
+
+          <p className="text-center text-sm text-muted-foreground mt-1">
             Already have an account?{' '}
             <Link
               href="/login"

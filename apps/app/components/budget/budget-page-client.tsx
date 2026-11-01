@@ -45,7 +45,13 @@ import {
 } from '@budgetcap/ui/icons';
 import { cn } from '@budgetcap/ui/lib/utils';
 import { AnimatePresence, motion } from '@budgetcap/ui/motion';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { EmptyState } from '@/components/empty-state';
+import {
+  useServerBudget,
+  useUpdateAllocation,
+} from '@/hooks/use-server-budget';
+import { isDemoMode } from '@/lib/auth-client';
 import type { EnvelopeColor, EnvelopeIcon } from '@/lib/seed';
 import {
   colorMap,
@@ -1013,12 +1019,43 @@ function AddEnvelopeDrawer({
 // ── Main Budget Page Client ──────────────────────────────────────────────────
 
 export function BudgetPageClient() {
-  const [groups, setGroups] =
-    useState<EnvelopeGroupBudgetItem[]>(initialGroups);
+  const isDemo = isDemoMode();
+  const [groups, setGroups] = useState<EnvelopeGroupBudgetItem[]>(() =>
+    isDemo ? initialGroups : [],
+  );
   const [currencySymbol, setCurrencySymbol] = useState('₹');
   const [selectedMonth, setSelectedMonth] = useState('August 2026');
   const [viewType, setViewType] = useState<ViewType>('table');
   const [totalIncome] = useState(5000);
+
+  // Live NestJS Server Query with Fallback
+  const serverBudgetQuery = useServerBudget(8, 2026);
+  const updateAllocationMutation = useUpdateAllocation();
+
+  // Reconcile server data when available
+  useEffect(() => {
+    if (serverBudgetQuery.data && serverBudgetQuery.data.length > 0) {
+      const mappedGroups: EnvelopeGroupBudgetItem[] =
+        serverBudgetQuery.data.map((set) => ({
+          id: set.id,
+          name: set.name,
+          emoji: '📁',
+          color: 'blue' as const,
+          envelopes: set.envelopes.map((env) => ({
+            id: env.id,
+            name: env.name,
+            groupId: set.id,
+            groupName: set.name,
+            groupEmoji: '📁',
+            icon: 'home' as const,
+            color: 'blue' as const,
+            allocated: env.allocatedPaise / 100,
+            spent: env.spentPaise / 100,
+          })),
+        }));
+      setGroups(mappedGroups);
+    }
+  }, [serverBudgetQuery.data]);
 
   // Totals calculations
   const totalAllocated = groups.reduce(
@@ -1034,6 +1071,7 @@ export function BudgetPageClient() {
 
   // Handlers
   const handleUpdateAllocation = (envId: string, newAmount: number) => {
+    // Optimistic local update
     setGroups((prevGroups) =>
       prevGroups.map((grp) => ({
         ...grp,
@@ -1042,6 +1080,14 @@ export function BudgetPageClient() {
         ),
       })),
     );
+
+    // Sync to backend server
+    updateAllocationMutation.mutate({
+      envelopeId: envId,
+      month: 8,
+      year: 2026,
+      amountInPaise: Math.round(newAmount * 100),
+    });
   };
 
   const handleAddEnvelope = (newItem: EnvelopeBudgetItem) => {
@@ -1192,15 +1238,23 @@ export function BudgetPageClient() {
 
       {/* Envelope Groups & Allocation Tables/Grid */}
       <div className="space-y-4">
-        {groups.map((group) => (
-          <EnvelopeGroupSection
-            key={group.id}
-            group={group}
-            currencySymbol={currencySymbol}
-            viewType={viewType}
-            onUpdateAllocation={handleUpdateAllocation}
+        {groups.length === 0 ? (
+          <EmptyState
+            variant="budgets"
+            title="No envelopes in your budget yet"
+            description="Create your first envelope to organize your spending into zero-based categories."
           />
-        ))}
+        ) : (
+          groups.map((group) => (
+            <EnvelopeGroupSection
+              key={group.id}
+              group={group}
+              currencySymbol={currencySymbol}
+              viewType={viewType}
+              onUpdateAllocation={handleUpdateAllocation}
+            />
+          ))
+        )}
       </div>
     </div>
   );
