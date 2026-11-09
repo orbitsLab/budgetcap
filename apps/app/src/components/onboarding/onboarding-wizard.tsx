@@ -80,41 +80,35 @@ async function syncOnboardingAccount(
   accountType: 'CHECKING' | 'SAVINGS' | 'CASH',
   balance: number,
 ) {
-  try {
-    await api.post(`/api/households/${householdId}/accounts`, {
-      name: accountName,
-      type: accountType,
-      openingBalanceInPaise: Math.round(balance * 100),
-      isDefault: true,
-    });
-  } catch (err) {
-    console.warn('Account creation bypassed or offline:', err);
-  }
+  await api.post(`/api/households/${householdId}/accounts`, {
+    name: accountName,
+    type: accountType,
+    openingBalanceInPaise: Math.round(balance * 100),
+    isDefault: true,
+  });
 }
 
 async function syncOnboardingEnvelopes(
   householdId: string,
   envelopes: PresetEnvelope[],
 ) {
-  try {
-    const setRes = await api.post<{ id: string }>(
-      `/api/households/${householdId}/envelope-sets`,
-      { name: 'Monthly Budget' },
-    );
-    const setId = setRes?.id;
-    if (!setId) return;
-
-    await Promise.allSettled(
-      envelopes.map((env) =>
-        api.post(`/api/envelope-sets/${setId}/envelopes`, {
-          name: env.name,
-          targetAmountInPaise: Math.round(env.targetAmount * 100),
-        }),
-      ),
-    );
-  } catch (err) {
-    console.warn('Envelope set creation bypassed or offline:', err);
+  const setRes = await api.post<{ id: string }>(
+    `/api/households/${householdId}/envelope-sets`,
+    { name: 'Monthly Budget' },
+  );
+  const setId = setRes?.id;
+  if (!setId) {
+    throw new Error('The budget server did not return an envelope set.');
   }
+
+  await Promise.all(
+    envelopes.map((env) =>
+      api.post(`/api/envelope-sets/${setId}/envelopes`, {
+        name: env.name,
+        initialAmountInPaise: Math.round(env.targetAmount * 100),
+      }),
+    ),
+  );
 }
 
 export function OnboardingWizard() {
@@ -178,9 +172,21 @@ export function OnboardingWizard() {
   }
 
   async function handleFinish() {
+    const householdId = getActiveHouseholdId();
+    if (!householdId) {
+      toast.add({
+        title: 'Not connected to the budget server',
+        description:
+          'Sign in with email and password so your setup can be saved.',
+      });
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      const householdId = getActiveHouseholdId() || 'household-mock';
+      await api.patch(`/api/households/${householdId}`, {
+        name: householdName.trim(),
+      });
       await syncOnboardingAccount(
         householdId,
         accountName,
@@ -202,9 +208,13 @@ export function OnboardingWizard() {
       router.refresh();
     } catch (err) {
       console.error('Onboarding submission failed:', err);
-      setOnboardingCompleted(true);
-      setDemoMode(false);
-      router.push('/budget');
+      toast.add({
+        title: 'Setup could not be saved',
+        description:
+          err instanceof Error
+            ? err.message
+            : 'The budget server rejected the setup. Please try again.',
+      });
     } finally {
       setIsSubmitting(false);
     }
