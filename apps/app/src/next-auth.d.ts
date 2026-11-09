@@ -7,6 +7,10 @@ export type ExtendedUser = DefaultSession['user'] & {
 
 declare module 'next-auth' {
   interface Session {
+    householdId: string | null;
+    apiAccessToken?: string;
+    apiRefreshToken?: string;
+    apiAccessTokenExpires?: number;
     user: ExtendedUser;
   }
 }
