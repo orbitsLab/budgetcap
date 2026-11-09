@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from '@budgetcap/ui/components/select';
 import { Textarea } from '@budgetcap/ui/components/textarea';
+import { toast } from '@budgetcap/ui/components/toast';
 import {
   LayoutGridIcon,
   LayoutListIcon,
@@ -31,7 +32,18 @@ import {
 import { cn } from '@budgetcap/ui/lib/utils';
 import { AnimatePresence, motion } from '@budgetcap/ui/motion';
 import { useEffect, useState } from 'react';
-import { useServerBudget } from '@/hooks/use-server-budget';
+import {
+  useCreateEnvelope,
+  useCreateEnvelopeSet,
+  useDeleteEnvelope,
+  useDeleteEnvelopeSet,
+  useUpdateEnvelope,
+  useUpdateEnvelopeSet,
+} from '@/hooks/use-budget';
+import {
+  useServerBudget,
+  useUpdateAllocation,
+} from '@/hooks/use-server-budget';
 import { isDemoMode } from '@/lib/auth-client';
 import {
   type Envelope,
@@ -712,7 +724,17 @@ type FilterType = 'all' | 'on-track' | 'over' | 'full';
 
 export function EnvelopePageClient() {
   const isDemo = isDemoMode();
-  const { data: serverBudget } = useServerBudget();
+  const now = new Date();
+  const month = now.getMonth() + 1;
+  const year = now.getFullYear();
+  const { data: serverBudget } = useServerBudget(month, year);
+  const createEnvelopeMutation = useCreateEnvelope();
+  const updateEnvelopeMutation = useUpdateEnvelope();
+  const deleteEnvelopeMutation = useDeleteEnvelope();
+  const createEnvelopeSetMutation = useCreateEnvelopeSet();
+  const updateEnvelopeSetMutation = useUpdateEnvelopeSet();
+  const deleteEnvelopeSetMutation = useDeleteEnvelopeSet();
+  const updateAllocationMutation = useUpdateAllocation();
 
   const [list, setList] = useState<Envelope[]>(() =>
     isDemo ? seedEnvelopes : [],
@@ -789,40 +811,111 @@ export function EnvelopePageClient() {
     { key: 'groups', label: 'Grouped View' },
   ];
 
-  const handleAddEnvelope = (newEnv: Envelope, targetGroupId?: string) => {
-    setList((prev) => [newEnv, ...prev]);
-    if (targetGroupId) {
+  const handleAddEnvelope = async (
+    newEnv: Envelope,
+    targetGroupId?: string,
+  ) => {
+    const addLocally = (id: string, groupId?: string) => {
+      setList((prev) => [{ ...newEnv, id }, ...prev]);
+      if (!groupId) return;
       setGroups((prevGroups) =>
         prevGroups.map((g) =>
-          g.id === targetGroupId
-            ? { ...g, envelopeIds: [...g.envelopeIds, newEnv.id] }
-            : g,
+          g.id === groupId ? { ...g, envelopeIds: [...g.envelopeIds, id] } : g,
         ),
       );
+    };
+
+    if (isDemo) {
+      addLocally(newEnv.id, targetGroupId);
+      return;
+    }
+
+    const groupId = targetGroupId ?? groups[0]?.id;
+    if (!groupId) {
+      toast.add({
+        title: 'Create a group first',
+        description: 'An envelope must belong to an envelope group.',
+      });
+      return;
+    }
+
+    try {
+      const created = await createEnvelopeMutation.mutateAsync({
+        envelopeSetId: groupId,
+        name: newEnv.name,
+        initialAmountInPaise: Math.round(newEnv.budgeted * 100),
+      });
+
+      if (newEnv.budgeted > 0) {
+        await updateAllocationMutation.mutateAsync({
+          envelopeId: created.id,
+          month,
+          year,
+          amountInPaise: Math.round(newEnv.budgeted * 100),
+        });
+      }
+
+      addLocally(created.id, groupId);
+    } catch (err) {
+      toast.add({
+        title: 'Envelope could not be created',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
     }
   };
 
-  const handleEditEnvelope = (updatedEnv: Envelope, targetGroupId?: string) => {
-    setList((prev) =>
-      prev.map((e) => (e.id === updatedEnv.id ? updatedEnv : e)),
-    );
+  const handleEditEnvelope = async (
+    updatedEnv: Envelope,
+    targetGroupId?: string,
+  ) => {
+    const saveLocally = () => {
+      setList((prev) =>
+        prev.map((e) => (e.id === updatedEnv.id ? updatedEnv : e)),
+      );
+      setGroups((prevGroups) =>
+        prevGroups.map((g) => {
+          const contains = g.envelopeIds.includes(updatedEnv.id);
+          if (targetGroupId === g.id && !contains) {
+            return { ...g, envelopeIds: [...g.envelopeIds, updatedEnv.id] };
+          }
+          if (targetGroupId !== g.id && contains) {
+            return {
+              ...g,
+              envelopeIds: g.envelopeIds.filter((id) => id !== updatedEnv.id),
+            };
+          }
+          return g;
+        }),
+      );
+    };
 
-    // Reassign group if specified
-    setGroups((prevGroups) =>
-      prevGroups.map((g) => {
-        const contains = g.envelopeIds.includes(updatedEnv.id);
-        if (targetGroupId === g.id && !contains) {
-          return { ...g, envelopeIds: [...g.envelopeIds, updatedEnv.id] };
-        }
-        if (targetGroupId !== g.id && contains) {
-          return {
-            ...g,
-            envelopeIds: g.envelopeIds.filter((id) => id !== updatedEnv.id),
-          };
-        }
-        return g;
-      }),
-    );
+    if (isDemo) {
+      saveLocally();
+      return;
+    }
+
+    try {
+      await updateEnvelopeMutation.mutateAsync({
+        envelopeId: updatedEnv.id,
+        name: updatedEnv.name,
+        ...(targetGroupId ? { envelopeSetId: targetGroupId } : {}),
+        initialAmountInPaise: Math.round(updatedEnv.budgeted * 100),
+      });
+
+      await updateAllocationMutation.mutateAsync({
+        envelopeId: updatedEnv.id,
+        month,
+        year,
+        amountInPaise: Math.round(updatedEnv.budgeted * 100),
+      });
+
+      saveLocally();
+    } catch (err) {
+      toast.add({
+        title: 'Envelope could not be updated',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+    }
   };
 
   const openEditEnvelope = (env: Envelope) => {
@@ -830,28 +923,99 @@ export function EnvelopePageClient() {
     setEditDrawerOpen(true);
   };
 
-  const handleAddGroup = (newGroup: EnvelopeGroup) => {
-    setGroups((prev) => [newGroup, ...prev]);
+  const handleAddGroup = async (newGroup: EnvelopeGroup) => {
+    if (isDemo) {
+      setGroups((prev) => [newGroup, ...prev]);
+      return;
+    }
+
+    try {
+      const created = await createEnvelopeSetMutation.mutateAsync({
+        name: newGroup.name,
+      });
+      setGroups((prev) => [{ ...newGroup, id: created.id }, ...prev]);
+    } catch (err) {
+      toast.add({
+        title: 'Group could not be created',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+    }
   };
 
-  const handleEditGroup = (updatedGroup: EnvelopeGroup) => {
-    setGroups((prev) =>
-      prev.map((g) => (g.id === updatedGroup.id ? updatedGroup : g)),
+  const handleEditGroup = async (updatedGroup: EnvelopeGroup) => {
+    if (isDemo) {
+      setGroups((prev) =>
+        prev.map((g) => (g.id === updatedGroup.id ? updatedGroup : g)),
+      );
+      return;
+    }
+
+    try {
+      await updateEnvelopeSetMutation.mutateAsync({
+        envelopeSetId: updatedGroup.id,
+        name: updatedGroup.name,
+      });
+      setGroups((prev) =>
+        prev.map((g) => (g.id === updatedGroup.id ? updatedGroup : g)),
+      );
+    } catch (err) {
+      toast.add({
+        title: 'Group could not be updated',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+    }
+  };
+
+  const handleDeleteEnvelope = async (envId: string) => {
+    const removeLocally = () => {
+      setList((prev) => prev.filter((e) => e.id !== envId));
+      setGroups((prevGroups) =>
+        prevGroups.map((g) => ({
+          ...g,
+          envelopeIds: g.envelopeIds.filter((id) => id !== envId),
+        })),
+      );
+    };
+
+    if (isDemo) {
+      removeLocally();
+      return;
+    }
+
+    try {
+      await deleteEnvelopeMutation.mutateAsync(envId);
+      removeLocally();
+    } catch (err) {
+      toast.add({
+        title: 'Envelope could not be deleted',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+    }
+  };
+
+  const handleDeleteGroup = async (groupId: string) => {
+    const removedIds = new Set(
+      groups.find((g) => g.id === groupId)?.envelopeIds ?? [],
     );
-  };
+    const removeLocally = () => {
+      setGroups((prev) => prev.filter((g) => g.id !== groupId));
+      setList((prev) => prev.filter((e) => !removedIds.has(e.id)));
+    };
 
-  const handleDeleteEnvelope = (envId: string) => {
-    setList((prev) => prev.filter((e) => e.id !== envId));
-    setGroups((prevGroups) =>
-      prevGroups.map((g) => ({
-        ...g,
-        envelopeIds: g.envelopeIds.filter((id) => id !== envId),
-      })),
-    );
-  };
+    if (isDemo) {
+      removeLocally();
+      return;
+    }
 
-  const handleDeleteGroup = (groupId: string) => {
-    setGroups((prev) => prev.filter((g) => g.id !== groupId));
+    try {
+      await deleteEnvelopeSetMutation.mutateAsync(groupId);
+      removeLocally();
+    } catch (err) {
+      toast.add({
+        title: 'Group could not be deleted',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+    }
   };
 
   return (

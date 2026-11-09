@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { getActiveHouseholdId } from '@/lib/auth-client';
 import { queryKeys } from '@/lib/query-keys';
 
 // ── Types ───────────────────────────────────────────────────────────────────
@@ -147,13 +148,124 @@ export function useCreateEnvelope() {
       goalAmountInPaise?: number | null;
       goalDeadline?: string | null;
     }) =>
-      api.post(`/api/envelope-sets/${envelopeSetId}/envelopes`, {
-        name,
-        initialAmountInPaise,
-        isGoal,
-        goalAmountInPaise: goalAmountInPaise ?? null,
-        goalDeadline: goalDeadline ?? null,
-      }),
+      api.post<{ id: string }>(
+        `/api/envelope-sets/${envelopeSetId}/envelopes`,
+        {
+          name,
+          initialAmountInPaise,
+          isGoal,
+          goalAmountInPaise: goalAmountInPaise ?? null,
+          goalDeadline: goalDeadline ?? null,
+        },
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.budget.all() });
+      qc.invalidateQueries({ queryKey: queryKeys.envelopeSets.all() });
+    },
+  });
+}
+
+/**
+ * Update an envelope's name, group or default fill amount
+ */
+export function useUpdateEnvelope() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      envelopeId,
+      ...body
+    }: {
+      envelopeId: string;
+      name?: string;
+      envelopeSetId?: string;
+      initialAmountInPaise?: number;
+    }) => api.patch(`/api/envelopes/${envelopeId}`, body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.budget.all() });
+      qc.invalidateQueries({ queryKey: queryKeys.envelopeSets.all() });
+    },
+  });
+}
+
+/**
+ * Archive an envelope on the server
+ */
+export function useDeleteEnvelope() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (envelopeId: string) =>
+      api.delete(`/api/envelopes/${envelopeId}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.budget.all() });
+      qc.invalidateQueries({ queryKey: queryKeys.envelopeSets.all() });
+    },
+  });
+}
+
+/**
+ * Create an envelope set (group) in the active household
+ */
+export function useCreateEnvelopeSet() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      householdId,
+      name,
+    }: {
+      householdId?: string;
+      name: string;
+    }) => {
+      const resolvedId = householdId || getActiveHouseholdId();
+      if (!resolvedId) {
+        throw new Error('No active household. Sign in to the budget server.');
+      }
+      return api.post<{ id: string }>(
+        `/api/households/${resolvedId}/envelope-sets`,
+        { name },
+      );
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.budget.all() });
+      qc.invalidateQueries({ queryKey: queryKeys.envelopeSets.all() });
+    },
+  });
+}
+
+/**
+ * Rename or relink an envelope set
+ */
+export function useUpdateEnvelopeSet() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      envelopeSetId,
+      ...body
+    }: {
+      envelopeSetId: string;
+      name?: string;
+      accountId?: string | null;
+      startsOnDay?: number;
+    }) => api.patch(`/api/envelope-sets/${envelopeSetId}`, body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.budget.all() });
+      qc.invalidateQueries({ queryKey: queryKeys.envelopeSets.all() });
+    },
+  });
+}
+
+/**
+ * Delete an envelope set and its envelopes
+ */
+export function useDeleteEnvelopeSet() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (envelopeSetId: string) =>
+      api.delete(`/api/envelope-sets/${envelopeSetId}`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.budget.all() });
       qc.invalidateQueries({ queryKey: queryKeys.envelopeSets.all() });

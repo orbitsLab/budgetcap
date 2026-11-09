@@ -25,14 +25,14 @@ import {
 } from '@budgetcap/ui/icons';
 import { useState } from 'react';
 import type { ServerEnvelope } from '@/hooks/use-server-budget';
-import { useUpdateAllocation } from '@/hooks/use-server-budget';
+import { useCreateTransaction } from '@/hooks/use-server-transactions';
 
 interface EnvelopeTransferFormProps {
   envelopes: ServerEnvelope[];
 }
 
 export function EnvelopeTransferForm({ envelopes }: EnvelopeTransferFormProps) {
-  const updateAllocationMutation = useUpdateAllocation();
+  const createTransferMutation = useCreateTransaction();
   const [sourceEnvId, setSourceEnvId] = useState('');
   const [destEnvId, setDestEnvId] = useState('');
   const [transferAmount, setTransferAmount] = useState('');
@@ -62,6 +62,17 @@ export function EnvelopeTransferForm({ envelopes }: EnvelopeTransferFormProps) {
     const source = envelopes.find((e) => e.id === sourceEnvId);
     const dest = envelopes.find((e) => e.id === destEnvId);
     if (!source || !dest) return null;
+
+    if (Math.round(num * 100) > source.availablePaise) {
+      toast.add({
+        title: 'Insufficient envelope balance',
+        description: `${source.name} only has ₹${(
+          source.availablePaise / 100
+        ).toLocaleString()} available.`,
+      });
+      return null;
+    }
+
     return { num, source, dest };
   }
 
@@ -73,24 +84,14 @@ export function EnvelopeTransferForm({ envelopes }: EnvelopeTransferFormProps) {
     const { num, source, dest } = validated;
     setIsTransferring(true);
     try {
-      const amountPaise = Math.round(num * 100);
-      const newSourceAlloc = Math.max(0, source.allocatedPaise - amountPaise);
-      const newDestAlloc = dest.allocatedPaise + amountPaise;
-
-      await Promise.all([
-        updateAllocationMutation.mutateAsync({
-          envelopeId: source.id,
-          month: 8,
-          year: 2026,
-          amountInPaise: newSourceAlloc,
-        }),
-        updateAllocationMutation.mutateAsync({
-          envelopeId: dest.id,
-          month: 8,
-          year: 2026,
-          amountInPaise: newDestAlloc,
-        }),
-      ]);
+      await createTransferMutation.mutateAsync({
+        type: 'TRANSFER',
+        amountInPaise: Math.round(num * 100),
+        envelopeId: source.id,
+        toEnvelopeId: dest.id,
+        date: new Date().toISOString(),
+        notes: transferNote.trim() || undefined,
+      });
 
       toast.add({
         title: 'Envelope Transfer Complete',

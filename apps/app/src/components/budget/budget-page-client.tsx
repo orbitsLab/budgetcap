@@ -32,6 +32,7 @@ import {
   TableRow,
 } from '@budgetcap/ui/components/table';
 import { Textarea } from '@budgetcap/ui/components/textarea';
+import { toast } from '@budgetcap/ui/components/toast';
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -47,8 +48,10 @@ import { cn } from '@budgetcap/ui/lib/utils';
 import { AnimatePresence, motion } from '@budgetcap/ui/motion';
 import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
+import { useCreateEnvelope } from '@/hooks/use-budget';
 import {
   useServerBudget,
+  useServerBudgetSummary,
   useUpdateAllocation,
 } from '@/hooks/use-server-budget';
 import { isDemoMode } from '@/lib/auth-client';
@@ -1018,23 +1021,38 @@ function AddEnvelopeDrawer({
 
 // ── Main Budget Page Client ──────────────────────────────────────────────────
 
+const MONTH_OPTIONS = [
+  { label: 'August 2026', month: 8, year: 2026 },
+  { label: 'September 2026', month: 9, year: 2026 },
+  { label: 'October 2026', month: 10, year: 2026 },
+] as const;
+
 export function BudgetPageClient() {
   const isDemo = isDemoMode();
   const [groups, setGroups] = useState<EnvelopeGroupBudgetItem[]>(() =>
     isDemo ? initialGroups : [],
   );
   const [currencySymbol, setCurrencySymbol] = useState('₹');
-  const [selectedMonth, setSelectedMonth] = useState('August 2026');
+  const [selectedMonth, setSelectedMonth] = useState<string>(
+    MONTH_OPTIONS[0].label,
+  );
   const [viewType, setViewType] = useState<ViewType>('table');
-  const [totalIncome] = useState(5000);
+
+  const period =
+    MONTH_OPTIONS.find((option) => option.label === selectedMonth) ??
+    MONTH_OPTIONS[0];
+  const { month, year } = period;
 
   // Live NestJS Server Query with Fallback
-  const serverBudgetQuery = useServerBudget(8, 2026);
+  const serverBudgetQuery = useServerBudget(month, year);
+  const summaryQuery = useServerBudgetSummary(month, year);
   const updateAllocationMutation = useUpdateAllocation();
+  const createEnvelopeMutation = useCreateEnvelope();
+  const totalIncome = (summaryQuery.data?.totalIncomePaise ?? 0) / 100;
 
   // Reconcile server data when available
   useEffect(() => {
-    if (serverBudgetQuery.data && serverBudgetQuery.data.length > 0) {
+    if (serverBudgetQuery.data) {
       const mappedGroups: EnvelopeGroupBudgetItem[] =
         serverBudgetQuery.data.map((set) => ({
           id: set.id,
@@ -1081,26 +1099,69 @@ export function BudgetPageClient() {
       })),
     );
 
-    // Sync to backend server
-    updateAllocationMutation.mutate({
-      envelopeId: envId,
-      month: 8,
-      year: 2026,
-      amountInPaise: Math.round(newAmount * 100),
-    });
-  };
+    if (isDemo) return;
 
-  const handleAddEnvelope = (newItem: EnvelopeBudgetItem) => {
-    setGroups((prevGroups) =>
-      prevGroups.map((grp) =>
-        grp.id === newItem.groupId
-          ? { ...grp, envelopes: [...grp.envelopes, newItem] }
-          : grp,
-      ),
+    // Sync to backend server
+    updateAllocationMutation.mutate(
+      {
+        envelopeId: envId,
+        month,
+        year,
+        amountInPaise: Math.round(newAmount * 100),
+      },
+      {
+        onError: (err) => {
+          toast.add({
+            title: 'Allocation could not be saved',
+            description:
+              err instanceof Error ? err.message : 'Please try again.',
+          });
+        },
+      },
     );
   };
 
-  const handleQuickFillAvailable = () => {
+  const handleAddEnvelope = async (newItem: EnvelopeBudgetItem) => {
+    const addLocally = (id: string) =>
+      setGroups((prevGroups) =>
+        prevGroups.map((grp) =>
+          grp.id === newItem.groupId
+            ? { ...grp, envelopes: [...grp.envelopes, { ...newItem, id }] }
+            : grp,
+        ),
+      );
+
+    if (isDemo) {
+      addLocally(newItem.id);
+      return;
+    }
+
+    try {
+      const created = await createEnvelopeMutation.mutateAsync({
+        envelopeSetId: newItem.groupId,
+        name: newItem.name,
+        initialAmountInPaise: Math.round(newItem.allocated * 100),
+      });
+
+      if (newItem.allocated > 0) {
+        await updateAllocationMutation.mutateAsync({
+          envelopeId: created.id,
+          month,
+          year,
+          amountInPaise: Math.round(newItem.allocated * 100),
+        });
+      }
+
+      addLocally(created.id);
+    } catch (err) {
+      toast.add({
+        title: 'Envelope could not be created',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+    }
+  };
+
+  const handleQuickFillAvailable = async () => {
     const remainingToBudget = totalIncome - totalAllocated;
     if (remainingToBudget <= 0) return;
 
@@ -1122,9 +1183,31 @@ export function BudgetPageClient() {
         })),
       })),
     );
+
+    if (isDemo) return;
+
+    try {
+      await Promise.all(
+        groups.flatMap((grp) =>
+          grp.envelopes.map((env) =>
+            updateAllocationMutation.mutateAsync({
+              envelopeId: env.id,
+              month,
+              year,
+              amountInPaise: Math.round((env.allocated + perEnvAdd) * 100),
+            }),
+          ),
+        ),
+      );
+    } catch (err) {
+      toast.add({
+        title: 'Surplus could not be distributed',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+    }
   };
 
-  const handleClearAllAllocations = () => {
+  const handleClearAllAllocations = async () => {
     setGroups((prevGroups) =>
       prevGroups.map((grp) => ({
         ...grp,
@@ -1134,6 +1217,28 @@ export function BudgetPageClient() {
         })),
       })),
     );
+
+    if (isDemo) return;
+
+    try {
+      await Promise.all(
+        groups.flatMap((grp) =>
+          grp.envelopes.map((env) =>
+            updateAllocationMutation.mutateAsync({
+              envelopeId: env.id,
+              month,
+              year,
+              amountInPaise: 0,
+            }),
+          ),
+        ),
+      );
+    } catch (err) {
+      toast.add({
+        title: 'Allocations could not be reset',
+        description: err instanceof Error ? err.message : 'Please try again.',
+      });
+    }
   };
 
   return (
@@ -1153,9 +1258,11 @@ export function BudgetPageClient() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="August 2026">August 2026</SelectItem>
-                <SelectItem value="September 2026">September 2026</SelectItem>
-                <SelectItem value="October 2026">October 2026</SelectItem>
+                {MONTH_OPTIONS.map((option) => (
+                  <SelectItem key={option.label} value={option.label}>
+                    {option.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
