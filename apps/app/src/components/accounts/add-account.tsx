@@ -1,8 +1,17 @@
 'use client';
 
 import { Button } from '@budgetcap/ui/components/button';
-import { Card, CardContent } from '@budgetcap/ui/components/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@budgetcap/ui/components/dialog';
 import { Input } from '@budgetcap/ui/components/input';
+import { Label } from '@budgetcap/ui/components/label';
+import { NumberInput } from '@budgetcap/ui/components/number-input';
 import {
   Select,
   SelectContent,
@@ -10,185 +19,140 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@budgetcap/ui/components/select';
-import { CheckIcon, LoaderIcon, PlusIcon } from '@budgetcap/ui/icons';
-import { cn } from '@budgetcap/ui/lib/utils';
-import { AnimatePresence, motion } from '@budgetcap/ui/motion';
+import { toast } from '@budgetcap/ui/components/toast';
+import { PlusIcon } from '@budgetcap/ui/icons';
 import { useState } from 'react';
-
-import type { BankAccount } from '@/lib/seed';
-
-interface AddAccountProps {
-  onAdd: (account: BankAccount) => void;
-}
-
-type Step = 'idle' | 'form' | 'loading' | 'success';
+import { useCreateServerAccount } from '@/hooks/use-server-accounts';
 
 const accountTypes = [
-  { value: 'checking', label: 'Checking' },
-  { value: 'savings', label: 'Savings' },
-  { value: 'crypto', label: 'Crypto' },
-  { value: 'investment', label: 'Investment' },
+  { value: 'CHECKING', label: 'Checking' },
+  { value: 'SAVINGS', label: 'Savings' },
+  { value: 'CASH', label: 'Cash' },
 ] as const;
 
-const typeColors: Record<string, string> = {
-  checking: 'bg-blue-500',
-  savings: 'bg-emerald-500',
-  crypto: 'bg-orange-500',
-  investment: 'bg-violet-500',
-};
+export function AddAccount() {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [type, setType] =
+    useState<(typeof accountTypes)[number]['value']>('CHECKING');
+  const [openingBalance, setOpeningBalance] = useState('0');
+  const createAccount = useCreateServerAccount();
 
-export function AddAccount({ onAdd }: AddAccountProps) {
-  const [step, setStep] = useState<Step>('idle');
-  const [institution, setInstitution] = useState('');
-  const [accountType, setAccountType] = useState('');
-  const [accountNumber, setAccountNumber] = useState('');
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const amount = Number.parseFloat(openingBalance);
 
-  function handleConnect() {
-    if (!institution || !accountType || !accountNumber) return;
+    if (!name.trim() || Number.isNaN(amount) || amount < 0) {
+      toast.add({
+        title: 'Check the account details',
+        description: 'Enter a name and a valid opening balance.',
+      });
+      return;
+    }
 
-    setStep('loading');
-    setTimeout(() => {
-      const newAccount: BankAccount = {
-        id: `ba-${Date.now()}`,
-        name: `${institution} ${accountType.charAt(0).toUpperCase() + accountType.slice(1)}`,
-        type: accountType as BankAccount['type'],
-        institution,
-        institutionLogo: `/logos/${institution.toLowerCase().replace(/\s+/g, '')}-com.png`,
-        accountNumber: `****${accountNumber.slice(-4)}`,
-        balance: 0,
-        currency: '$',
-        change: 0,
-        changePercent: 0,
-        lastActivity: 'Just now',
-        color: typeColors[accountType] ?? 'bg-gray-500',
-      };
-      onAdd(newAccount);
-      setStep('success');
-
-      setTimeout(() => {
-        setStep('idle');
-        setInstitution('');
-        setAccountType('');
-        setAccountNumber('');
-      }, 1500);
-    }, 1500);
+    createAccount.mutate(
+      {
+        name: name.trim(),
+        type,
+        openingBalanceInPaise: Math.round(amount * 100),
+      },
+      {
+        onSuccess: () => {
+          toast.add({ title: 'Account added' });
+          setName('');
+          setType('CHECKING');
+          setOpeningBalance('0');
+          setOpen(false);
+        },
+        onError: (error) => {
+          toast.add({
+            title: 'Could not add account',
+            description:
+              error instanceof Error ? error.message : 'Please try again.',
+          });
+        },
+      },
+    );
   }
 
   return (
-    <Card
-      className={cn(
-        'flex min-h-[180px] items-center justify-center border-2 border-dashed ring-0 transition-colors',
-        step === 'idle' &&
-          'cursor-pointer hover:border-primary/40 hover:bg-muted/30',
-      )}
-      onClick={() => step === 'idle' && setStep('form')}
-    >
-      <CardContent className="flex w-full flex-col items-center justify-center">
-        <AnimatePresence mode="wait">
-          {step === 'idle' && (
-            <motion.div
-              key="idle"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="flex flex-col items-center gap-2 text-muted-foreground"
-            >
-              <div className="flex size-10 items-center justify-center rounded-full bg-muted">
-                <PlusIcon className="size-5" />
-              </div>
-              <span className="text-sm font-medium">Link New Account</span>
-            </motion.div>
-          )}
+    <>
+      <Button onClick={() => setOpen(true)}>
+        <PlusIcon className="size-4" />
+        Add account
+      </Button>
 
-          {step === 'form' && (
-            <motion.div
-              key="form"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              className="flex w-full flex-col gap-3"
-              onClick={(e) => e.stopPropagation()}
-            >
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add account</DialogTitle>
+            <DialogDescription>
+              Accounts hold the money your household spends from.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid gap-2">
+              <Label htmlFor="account-name">Name</Label>
               <Input
-                placeholder="Institution name"
-                value={institution}
-                onChange={(e) => setInstitution(e.target.value)}
+                id="account-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Household checking"
+                autoComplete="off"
+                required
               />
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="account-type">Type</Label>
               <Select
-                value={accountType}
-                onValueChange={(v) => v && setAccountType(v)}
+                value={type}
+                items={accountTypes}
+                onValueChange={(value) => {
+                  if (value) {
+                    setType(value as (typeof accountTypes)[number]['value']);
+                  }
+                }}
               >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Account type" />
+                <SelectTrigger id="account-type" className="w-full">
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {accountTypes.map((t) => (
-                    <SelectItem key={t.value} value={t.value}>
-                      {t.label}
+                  {accountTypes.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              <Input
-                placeholder="Account number"
-                value={accountNumber}
-                onChange={(e) => setAccountNumber(e.target.value)}
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="opening-balance">Opening balance (₹)</Label>
+              <NumberInput
+                id="opening-balance"
+                value={openingBalance}
+                onChange={(e) => setOpeningBalance(e.target.value)}
+                required
               />
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="flex-1"
-                  onClick={() => {
-                    setStep('idle');
-                    setInstitution('');
-                    setAccountType('');
-                    setAccountNumber('');
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  size="sm"
-                  className="flex-1"
-                  disabled={!institution || !accountType || !accountNumber}
-                  onClick={handleConnect}
-                >
-                  Connect
-                </Button>
-              </div>
-            </motion.div>
-          )}
+            </div>
 
-          {step === 'loading' && (
-            <motion.div
-              key="loading"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="flex flex-col items-center gap-2 text-muted-foreground"
-            >
-              <LoaderIcon className="size-6 animate-spin" />
-              <span className="text-sm">Connecting...</span>
-            </motion.div>
-          )}
-
-          {step === 'success' && (
-            <motion.div
-              key="success"
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-              className="flex flex-col items-center gap-2 text-emerald-500"
-            >
-              <div className="flex size-10 items-center justify-center rounded-full bg-emerald-500/10">
-                <CheckIcon className="size-5" />
-              </div>
-              <span className="text-sm font-medium">Connected!</span>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </CardContent>
-    </Card>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={createAccount.isPending}>
+                {createAccount.isPending ? 'Adding…' : 'Add account'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

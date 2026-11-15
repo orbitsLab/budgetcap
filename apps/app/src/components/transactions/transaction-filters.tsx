@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@budgetcap/ui/components/button';
 import { Input } from '@budgetcap/ui/components/input';
 import {
   Select,
@@ -8,98 +9,152 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@budgetcap/ui/components/select';
-import { SearchIcon } from '@budgetcap/ui/icons';
-import { cn } from '@budgetcap/ui/lib/utils';
-
-interface TransactionFiltersProps {
-  search: string;
-  setSearch: (v: string) => void;
-  categoryFilter: string;
-  setCategoryFilter: (v: string) => void;
-  statusFilter: string;
-  setStatusFilter: (v: string) => void;
-  typeFilter: string;
-  setTypeFilter: (v: string) => void;
-  categories: string[];
-}
+import { XIcon } from '@budgetcap/ui/icons';
+import type { ServerAccount } from '@/hooks/use-server-accounts';
+import type { ServerEnvelope } from '@/hooks/use-server-budget';
 
 export function TransactionFilters({
   search,
   setSearch,
-  categoryFilter,
-  setCategoryFilter,
-  statusFilter,
-  setStatusFilter,
   typeFilter,
   setTypeFilter,
-  categories,
-}: TransactionFiltersProps) {
-  const typeOptions = ['all', 'income', 'expense'] as const;
+  monthFilter,
+  setMonthFilter,
+  months,
+  envelopeFilter,
+  setEnvelopeFilter,
+  envelopes,
+  accountFilter,
+  setAccountFilter,
+  accounts,
+  onReset,
+}: {
+  search: string;
+  setSearch: (value: string) => void;
+  typeFilter: string;
+  setTypeFilter: (value: string) => void;
+  monthFilter: string;
+  setMonthFilter: (value: string) => void;
+  months: { value: string; label: string }[];
+  envelopeFilter: string;
+  setEnvelopeFilter: (value: string) => void;
+  envelopes: ServerEnvelope[];
+  accountFilter: string;
+  setAccountFilter: (value: string) => void;
+  accounts: ServerAccount[];
+  onReset: () => void;
+}) {
+  const hasFilters =
+    search !== '' ||
+    typeFilter !== 'all' ||
+    monthFilter !== 'all' ||
+    envelopeFilter !== 'all' ||
+    accountFilter !== 'all';
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {/* Search */}
-      <div className="relative w-full sm:min-w-[200px] sm:flex-1">
-        <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder="Search transactions..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-8"
-        />
-      </div>
+    <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+      <Input
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Search payee or notes…"
+        aria-label="Search transactions"
+        className="lg:max-w-xs"
+      />
 
-      {/* Category */}
-      <Select
-        value={categoryFilter}
-        onValueChange={(v) => v && setCategoryFilter(v)}
-      >
-        <SelectTrigger>
-          <SelectValue placeholder="Category" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">All Categories</SelectItem>
-          {categories.map((cat) => (
-            <SelectItem key={cat} value={cat}>
-              {cat}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <div className="flex flex-wrap gap-2">
+        <Select
+          value={typeFilter}
+          onValueChange={(value) => setTypeFilter(value ?? 'all')}
+          items={[
+            { value: 'all', label: 'All types' },
+            { value: 'INCOME', label: 'Income' },
+            { value: 'EXPENSE', label: 'Expense' },
+            { value: 'TRANSFER', label: 'Transfer' },
+          ]}
+        >
+          <SelectTrigger className="w-[140px]" aria-label="Filter by type">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All types</SelectItem>
+            <SelectItem value="INCOME">Income</SelectItem>
+            <SelectItem value="EXPENSE">Expense</SelectItem>
+            <SelectItem value="TRANSFER">Transfer</SelectItem>
+          </SelectContent>
+        </Select>
 
-      {/* Status */}
-      <Select
-        value={statusFilter}
-        onValueChange={(v) => v && setStatusFilter(v)}
-      >
-        <SelectTrigger>
-          <SelectValue placeholder="Status" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">All Statuses</SelectItem>
-          <SelectItem value="completed">Completed</SelectItem>
-          <SelectItem value="pending">Pending</SelectItem>
-          <SelectItem value="failed">Failed</SelectItem>
-        </SelectContent>
-      </Select>
+        <Select
+          value={monthFilter}
+          onValueChange={(value) => setMonthFilter(value ?? 'all')}
+          items={[{ value: 'all', label: 'All months' }, ...months]}
+        >
+          <SelectTrigger className="w-[150px]" aria-label="Filter by month">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All months</SelectItem>
+            {months.map((month) => (
+              <SelectItem key={month.value} value={month.value}>
+                {month.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
-      {/* Type Toggle */}
-      <div className="flex items-center rounded-lg border border-border p-0.5">
-        {typeOptions.map((opt) => (
-          <button
-            type="button"
-            key={opt}
-            onClick={() => setTypeFilter(opt)}
-            className={cn(
-              'rounded-md px-3 py-1 text-sm font-medium capitalize transition-colors',
-              typeFilter === opt
-                ? 'bg-primary text-primary-foreground'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {opt}
-          </button>
-        ))}
+        <Select
+          value={envelopeFilter}
+          onValueChange={(value) => setEnvelopeFilter(value ?? 'all')}
+          items={[
+            { value: 'all', label: 'All envelopes' },
+            ...envelopes.map((envelope) => ({
+              value: envelope.id,
+              label: envelope.name,
+            })),
+          ]}
+        >
+          <SelectTrigger className="w-[160px]" aria-label="Filter by envelope">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All envelopes</SelectItem>
+            {envelopes.map((envelope) => (
+              <SelectItem key={envelope.id} value={envelope.id}>
+                {envelope.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={accountFilter}
+          onValueChange={(value) => setAccountFilter(value ?? 'all')}
+          items={[
+            { value: 'all', label: 'All accounts' },
+            ...accounts.map((account) => ({
+              value: account.id,
+              label: account.name,
+            })),
+          ]}
+        >
+          <SelectTrigger className="w-[150px]" aria-label="Filter by account">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All accounts</SelectItem>
+            {accounts.map((account) => (
+              <SelectItem key={account.id} value={account.id}>
+                {account.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        {hasFilters && (
+          <Button variant="ghost" size="sm" onClick={onReset}>
+            <XIcon className="size-3.5" />
+            Clear
+          </Button>
+        )}
       </div>
     </div>
   );

@@ -1,92 +1,45 @@
-import {
-  ArrowDownLeftIcon,
-  ArrowUpRightIcon,
-  HashIcon,
-  TrendingUpIcon,
-} from '@budgetcap/ui/icons';
-
+import { Card, CardContent } from '@budgetcap/ui/components/card';
 import { cn } from '@budgetcap/ui/lib/utils';
-import type { FullTransaction } from '@/lib/seed';
+import type { ServerTransaction } from '@/hooks/use-server-transactions';
+import { formatCurrency } from '@/lib/currency';
 
-interface TransactionSummaryProps {
-  transactions: FullTransaction[];
-}
+export function TransactionSummary({
+  transactions,
+}: {
+  transactions: ServerTransaction[];
+}) {
+  const income = transactions
+    .filter((transaction) => transaction.type === 'INCOME')
+    .reduce((sum, transaction) => sum + transaction.amountInPaise, 0);
+  const spending = transactions
+    .filter((transaction) => transaction.type === 'EXPENSE')
+    .reduce((sum, transaction) => sum + transaction.amountInPaise, 0);
 
-const fmt = (n: number) =>
-  new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-  }).format(n);
-
-export function TransactionSummary({ transactions }: TransactionSummaryProps) {
-  const totalIn = transactions
-    .filter((t) => t.type === 'income')
-    .reduce((s, t) => s + t.amount, 0);
-
-  const totalOut = transactions
-    .filter((t) => t.type === 'expense')
-    .reduce((s, t) => s + Math.abs(t.amount), 0);
-
-  const largest = transactions.length
-    ? transactions.reduce((max, t) =>
-        Math.abs(t.amount) > Math.abs(max.amount) ? t : max,
-      )
-    : null;
-
-  const cards = [
-    {
-      label: 'Total In',
-      value: fmt(totalIn),
-      icon: ArrowDownLeftIcon,
-      color: 'text-emerald-500',
-      bg: 'bg-emerald-500/10',
-    },
-    {
-      label: 'Total Out',
-      value: fmt(totalOut),
-      icon: ArrowUpRightIcon,
-      color: 'text-rose-500',
-      bg: 'bg-rose-500/10',
-    },
-    {
-      label: 'Largest',
-      value: largest ? fmt(Math.abs(largest.amount)) : '$0.00',
-      icon: TrendingUpIcon,
-      color: 'text-primary',
-      bg: 'bg-primary/10',
-    },
-    {
-      label: 'Count',
-      value: transactions.length.toString(),
-      icon: HashIcon,
-      color: 'text-muted-foreground',
-      bg: 'bg-muted',
-    },
+  const items = [
+    { label: 'Income', value: income },
+    { label: 'Spending', value: spending },
+    { label: 'Net', value: income - spending },
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {cards.map((card) => (
-        <div
-          key={card.label}
-          className="flex items-center gap-3 rounded-xl bg-card p-3 ring-1 ring-foreground/10"
+    <div className="grid gap-3 sm:grid-cols-3">
+      {items.map((item) => (
+        <Card
+          key={item.label}
+          className="bg-linear-to-t from-primary/5 to-card"
         >
-          <div
-            className={cn(
-              'flex size-9 shrink-0 items-center justify-center rounded-full',
-              card.bg,
-            )}
-          >
-            <card.icon className={cn('size-4', card.color)} />
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs text-muted-foreground">{card.label}</p>
-            <p className="tabular-nums text-base font-semibold tracking-tight">
-              {card.value}
+          <CardContent className="py-4">
+            <p className="text-xs text-muted-foreground">{item.label}</p>
+            <p
+              className={cn(
+                'mt-1 text-xl font-semibold tabular-nums tracking-tight',
+                item.label === 'Net' && item.value < 0 && 'text-destructive',
+              )}
+            >
+              {formatCurrency(item.value)}
             </p>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       ))}
     </div>
   );

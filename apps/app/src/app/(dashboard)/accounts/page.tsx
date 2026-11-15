@@ -1,9 +1,11 @@
+import type { Metadata } from 'next';
 import { AccountsPageClient } from '@/components/accounts/accounts-page-client';
 
+export const metadata: Metadata = {
+  title: 'Accounts | BudgetCap',
+  description: 'Household checking, savings, and cash balances.',
+};
+
 export default function Page() {
-  return (
-    <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
-      <AccountsPageClient />
-    </div>
-  );
+  return <AccountsPageClient />;
 }

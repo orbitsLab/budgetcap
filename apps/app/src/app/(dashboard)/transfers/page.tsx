@@ -3,8 +3,7 @@ import { TransfersPageClient } from '@/components/transfers/transfers-page-clien
 
 export const metadata: Metadata = {
   title: 'Transfers | BudgetCap',
-  description:
-    'Instant money transfers, quick pay contacts, and transfer history.',
+  description: 'Log transactions and move money between envelopes.',
 };
 
 export default function TransfersPage() {

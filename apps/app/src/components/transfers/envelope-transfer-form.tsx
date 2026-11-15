@@ -10,6 +10,7 @@ import {
 } from '@budgetcap/ui/components/card';
 import { Input } from '@budgetcap/ui/components/input';
 import { Label } from '@budgetcap/ui/components/label';
+import { NumberInput } from '@budgetcap/ui/components/number-input';
 import {
   Select,
   SelectContent,
@@ -26,142 +27,142 @@ import {
 import { useState } from 'react';
 import type { ServerEnvelope } from '@/hooks/use-server-budget';
 import { useCreateTransaction } from '@/hooks/use-server-transactions';
+import { formatCurrency } from '@/lib/currency';
 
-interface EnvelopeTransferFormProps {
+export function EnvelopeTransferForm({
+  envelopes,
+}: {
   envelopes: ServerEnvelope[];
-}
+}) {
+  const createTransfer = useCreateTransaction();
+  const [sourceId, setSourceId] = useState('');
+  const [destinationId, setDestinationId] = useState('');
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
 
-export function EnvelopeTransferForm({ envelopes }: EnvelopeTransferFormProps) {
-  const createTransferMutation = useCreateTransaction();
-  const [sourceEnvId, setSourceEnvId] = useState('');
-  const [destEnvId, setDestEnvId] = useState('');
-  const [transferAmount, setTransferAmount] = useState('');
-  const [transferNote, setTransferNote] = useState('');
-  const [isTransferring, setIsTransferring] = useState(false);
-
-  function validateTransfer(): {
-    num: number;
-    source: ServerEnvelope;
-    dest: ServerEnvelope;
-  } | null {
-    const num = Number.parseFloat(transferAmount);
-    if (!num || num <= 0) {
-      toast.add({
-        title: 'Invalid Amount',
-        description: 'Please enter a valid transfer amount.',
-      });
-      return null;
-    }
-    if (!sourceEnvId || !destEnvId || sourceEnvId === destEnvId) {
-      toast.add({
-        title: 'Select distinct envelopes',
-        description: 'Source and destination envelopes must be different.',
-      });
-      return null;
-    }
-    const source = envelopes.find((e) => e.id === sourceEnvId);
-    const dest = envelopes.find((e) => e.id === destEnvId);
-    if (!source || !dest) return null;
-
-    if (Math.round(num * 100) > source.availablePaise) {
-      toast.add({
-        title: 'Insufficient envelope balance',
-        description: `${source.name} only has ₹${(
-          source.availablePaise / 100
-        ).toLocaleString()} available.`,
-      });
-      return null;
-    }
-
-    return { num, source, dest };
-  }
-
-  async function handleTransfer(e: React.FormEvent) {
+  function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const validated = validateTransfer();
-    if (!validated) return;
+    const majorAmount = Number.parseFloat(amount);
 
-    const { num, source, dest } = validated;
-    setIsTransferring(true);
-    try {
-      await createTransferMutation.mutateAsync({
-        type: 'TRANSFER',
-        amountInPaise: Math.round(num * 100),
-        envelopeId: source.id,
-        toEnvelopeId: dest.id,
-        date: new Date().toISOString(),
-        notes: transferNote.trim() || undefined,
-      });
-
+    if (!majorAmount || majorAmount <= 0) {
       toast.add({
-        title: 'Envelope Transfer Complete',
-        description: `Moved ₹${num.toLocaleString()} from ${source.name} to ${dest.name}.`,
+        title: 'Enter a valid amount',
+        description: 'The transfer amount must be greater than zero.',
       });
-
-      setTransferAmount('');
-      setTransferNote('');
-    } catch (err: unknown) {
-      toast.add({
-        title: 'Transfer failed',
-        description:
-          err instanceof Error
-            ? err.message
-            : 'Could not reallocate envelope funds.',
-      });
-    } finally {
-      setIsTransferring(false);
+      return;
     }
+    if (!sourceId || !destinationId || sourceId === destinationId) {
+      toast.add({
+        title: 'Select two different envelopes',
+        description: 'The source and destination must be different.',
+      });
+      return;
+    }
+
+    const source = envelopes.find((envelope) => envelope.id === sourceId);
+    const destination = envelopes.find(
+      (envelope) => envelope.id === destinationId,
+    );
+    if (!source || !destination) return;
+
+    const amountInPaise = Math.round(majorAmount * 100);
+    if (amountInPaise > source.availablePaise) {
+      toast.add({
+        title: 'Not enough available in the source envelope',
+        description: `${source.name} has ${formatCurrency(source.availablePaise)} available.`,
+      });
+      return;
+    }
+
+    createTransfer.mutate(
+      {
+        type: 'TRANSFER',
+        amountInPaise,
+        envelopeId: source.id,
+        toEnvelopeId: destination.id,
+        date: new Date().toISOString(),
+        notes: note.trim() || undefined,
+      },
+      {
+        onSuccess: () => {
+          toast.add({
+            title: 'Transfer complete',
+            description: `Moved ${formatCurrency(amountInPaise)} from ${source.name} to ${destination.name}.`,
+          });
+          setAmount('');
+          setNote('');
+        },
+        onError: (error) => {
+          toast.add({
+            title: 'Transfer failed',
+            description:
+              error instanceof Error ? error.message : 'Please try again.',
+          });
+        },
+      },
+    );
   }
 
   return (
     <Card>
       <CardHeader>
-        <div className="size-10 rounded-xl bg-violet-500/10 flex items-center justify-center text-violet-500 mb-2">
-          <ArrowLeftRightIcon className="size-5" />
+        <div className="mb-2 flex size-10 items-center justify-center rounded-lg bg-muted">
+          <ArrowLeftRightIcon className="size-5 text-muted-foreground" />
         </div>
-        <CardTitle className="text-lg">Goodbudget Envelope Transfer</CardTitle>
+        <CardTitle className="text-base font-medium">
+          Move money between envelopes
+        </CardTitle>
         <CardDescription>
-          Reallocate money from one envelope to another to cover unexpected
-          overspending.
+          Reallocate funds when one envelope needs more than another.
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleTransfer} className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-[1fr_auto_1fr]">
             <div className="space-y-1.5">
-              <Label>From Envelope (Source)</Label>
+              <Label htmlFor="transfer-source">From</Label>
               <Select
-                value={sourceEnvId}
-                onValueChange={(val) => setSourceEnvId(val || '')}
+                value={sourceId}
+                onValueChange={(value) => setSourceId(value ?? '')}
+                items={envelopes.map((envelope) => ({
+                  value: envelope.id,
+                  label: envelope.name,
+                }))}
               >
-                <SelectTrigger className="h-9 text-xs">
-                  <SelectValue placeholder="Source Envelope" />
+                <SelectTrigger id="transfer-source" className="w-full">
+                  <SelectValue placeholder="Source envelope" />
                 </SelectTrigger>
                 <SelectContent>
-                  {envelopes.map((env) => (
-                    <SelectItem key={env.id} value={env.id} className="text-xs">
-                      {env.name} (₹
-                      {(env.availablePaise / 100).toLocaleString()})
+                  {envelopes.map((envelope) => (
+                    <SelectItem key={envelope.id} value={envelope.id}>
+                      {envelope.name} ({formatCurrency(envelope.availablePaise)}
+                      )
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
 
+            <ArrowRightIcon className="mt-7 hidden size-4 text-muted-foreground sm:block" />
+
             <div className="space-y-1.5">
-              <Label>To Envelope (Destination)</Label>
+              <Label htmlFor="transfer-destination">To</Label>
               <Select
-                value={destEnvId}
-                onValueChange={(val) => setDestEnvId(val || '')}
+                value={destinationId}
+                onValueChange={(value) => setDestinationId(value ?? '')}
+                items={envelopes.map((envelope) => ({
+                  value: envelope.id,
+                  label: envelope.name,
+                }))}
               >
-                <SelectTrigger className="h-9 text-xs">
-                  <SelectValue placeholder="Destination Envelope" />
+                <SelectTrigger id="transfer-destination" className="w-full">
+                  <SelectValue placeholder="Destination envelope" />
                 </SelectTrigger>
                 <SelectContent>
-                  {envelopes.map((env) => (
-                    <SelectItem key={env.id} value={env.id} className="text-xs">
-                      {env.name} (₹
-                      {(env.availablePaise / 100).toLocaleString()})
+                  {envelopes.map((envelope) => (
+                    <SelectItem key={envelope.id} value={envelope.id}>
+                      {envelope.name} ({formatCurrency(envelope.availablePaise)}
+                      )
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -170,46 +171,38 @@ export function EnvelopeTransferForm({ envelopes }: EnvelopeTransferFormProps) {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="transfer-amount">Amount to Transfer</Label>
-            <div className="relative">
-              <span className="absolute left-3 top-2.5 text-sm font-bold text-muted-foreground">
-                ₹
-              </span>
-              <Input
-                id="transfer-amount"
-                type="number"
-                placeholder="0.00"
-                value={transferAmount}
-                onChange={(e) => setTransferAmount(e.target.value)}
-                className="pl-8 text-base font-semibold"
-                required
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="transfer-note">Reason / Note (Optional)</Label>
-            <Input
-              id="transfer-note"
-              placeholder="e.g. Cover dinner overrun"
-              value={transferNote}
-              onChange={(e) => setTransferNote(e.target.value)}
+            <Label htmlFor="transfer-amount">Amount (₹)</Label>
+            <NumberInput
+              id="transfer-amount"
+              placeholder="0.00"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              required
             />
           </div>
 
-          <div className="pt-2 flex justify-end">
-            <Button
-              type="submit"
-              disabled={isTransferring}
-              className="gap-2 bg-violet-600 hover:bg-violet-700 text-white"
-            >
-              {isTransferring ? (
+          <div className="space-y-1.5">
+            <Label htmlFor="transfer-note">Reason (optional)</Label>
+            <Input
+              id="transfer-note"
+              placeholder="Cover a dinner overrun…"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              autoComplete="off"
+            />
+          </div>
+
+          <div className="flex justify-end pt-2">
+            <Button type="submit" disabled={createTransfer.isPending}>
+              {createTransfer.isPending ? (
                 <>
-                  <Loader2 className="size-4 animate-spin" /> Moving…
+                  <Loader2 className="size-4 animate-spin" />
+                  Moving…
                 </>
               ) : (
                 <>
-                  <ArrowRightIcon className="size-4" /> Move Funds
+                  <ArrowRightIcon className="size-4" />
+                  Move funds
                 </>
               )}
             </Button>

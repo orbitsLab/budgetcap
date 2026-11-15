@@ -1,9 +1,11 @@
+import type { Metadata } from 'next';
 import { TransactionsPageClient } from '@/components/transactions/transactions-page-client';
 
+export const metadata: Metadata = {
+  title: 'Transactions | BudgetCap',
+  description: 'Every income, expense, and transfer in the household.',
+};
+
 export default function Page() {
-  return (
-    <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
-      <TransactionsPageClient />
-    </div>
-  );
+  return <TransactionsPageClient />;
 }

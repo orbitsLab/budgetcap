@@ -1,74 +1,36 @@
-import {
-  LinkIcon,
-  TrendingDownIcon,
-  TrendingUpIcon,
-  WalletIcon,
-} from '@budgetcap/ui/icons';
+import { Card, CardContent } from '@budgetcap/ui/components/card';
+import type { ServerAccount } from '@/hooks/use-server-accounts';
+import { formatCurrency } from '@/lib/currency';
 
-import { cn } from '@budgetcap/ui/lib/utils';
-import type { BankAccount } from '@/lib/seed';
+export function AccountSummary({ accounts }: { accounts: ServerAccount[] }) {
+  const total = accounts.reduce((sum, a) => sum + a.balanceInPaise, 0);
+  const checking = accounts
+    .filter((a) => a.type === 'CHECKING')
+    .reduce((sum, a) => sum + a.balanceInPaise, 0);
+  const savings = accounts
+    .filter((a) => a.type === 'SAVINGS')
+    .reduce((sum, a) => sum + a.balanceInPaise, 0);
 
-interface AccountSummaryProps {
-  accounts: BankAccount[];
-}
-
-const fmt = (n: number, currency = '$') =>
-  `${currency}${new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(Math.abs(n))}`;
-
-export function AccountSummary({ accounts }: AccountSummaryProps) {
-  const totalBalance = accounts.reduce((sum, a) => sum + a.balance, 0);
-  const totalChange = accounts.reduce((sum, a) => sum + a.change, 0);
-  const isPositive = totalChange >= 0;
-
-  const cards = [
-    {
-      label: 'Total Balance',
-      value: fmt(totalBalance),
-      icon: WalletIcon,
-      color: 'text-primary',
-      bg: 'bg-primary/10',
-    },
-    {
-      label: 'Total Change',
-      value: `${isPositive ? '+' : '-'}${fmt(totalChange)}`,
-      icon: isPositive ? TrendingUpIcon : TrendingDownIcon,
-      color: isPositive ? 'text-emerald-500' : 'text-rose-500',
-      bg: isPositive ? 'bg-emerald-500/10' : 'bg-rose-500/10',
-    },
-    {
-      label: 'Linked Accounts',
-      value: accounts.length.toString(),
-      icon: LinkIcon,
-      color: 'text-muted-foreground',
-      bg: 'bg-muted',
-    },
+  const items = [
+    { label: 'Total balance', value: formatCurrency(total) },
+    { label: 'Checking', value: formatCurrency(checking) },
+    { label: 'Savings', value: formatCurrency(savings) },
   ];
 
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      {cards.map((card) => (
-        <div
-          key={card.label}
-          className="flex items-center gap-3 rounded-xl bg-card p-3 ring-1 ring-foreground/10"
+      {items.map((item) => (
+        <Card
+          key={item.label}
+          className="bg-linear-to-t from-primary/5 to-card"
         >
-          <div
-            className={cn(
-              'flex size-9 shrink-0 items-center justify-center rounded-full',
-              card.bg,
-            )}
-          >
-            <card.icon className={cn('size-4', card.color)} />
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs text-muted-foreground">{card.label}</p>
-            <p className="tabular-nums text-base font-semibold tracking-tight">
-              {card.value}
+          <CardContent className="py-4">
+            <p className="text-xs text-muted-foreground">{item.label}</p>
+            <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight">
+              {item.value}
             </p>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       ))}
     </div>
   );
