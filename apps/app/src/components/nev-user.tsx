@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from '@budgetcap/ui/components/avatar';
+import { Avatar, AvatarFallback } from '@budgetcap/ui/components/avatar';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,16 +17,23 @@ import {
   useSidebar,
 } from '@budgetcap/ui/components/sidebar';
 import {
-  BadgeCheckIcon,
   ChevronsUpDownIcon,
-  CreditCardIcon,
   LogOutIcon,
-  SparklesIcon,
+  SettingsIcon,
 } from '@budgetcap/ui/icons';
 
 import Link from 'next/link';
 import { signOut } from 'next-auth/react';
-import { clearAuthSession, isDemoMode } from '@/lib/auth-client';
+import { clearAuthSession } from '@/lib/auth-client';
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+}
 
 export function NavUser({
   user,
@@ -38,11 +41,9 @@ export function NavUser({
   user: {
     name: string;
     email: string;
-    avatar: string;
   };
 }) {
   const { isMobile } = useSidebar();
-  const isDemo = isDemoMode();
 
   async function handleLogout() {
     clearAuthSession();
@@ -59,19 +60,15 @@ export function NavUser({
             }
           >
             <Avatar>
-              <AvatarImage src={user.avatar} alt={user.name} />
-              <AvatarFallback>AG</AvatarFallback>
+              <AvatarFallback className="bg-primary/10 text-accent-foreground">
+                {initials(user.name)}
+              </AvatarFallback>
             </Avatar>
             <div className="grid flex-1 text-left text-sm leading-tight">
-              <div className="flex items-center gap-1.5">
-                <span className="truncate font-medium">{user.name}</span>
-                {isDemo && (
-                  <span className="rounded bg-amber-500/10 px-1 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                    Demo
-                  </span>
-                )}
-              </div>
-              <span className="truncate text-xs">{user.email}</span>
+              <span className="truncate font-medium">{user.name}</span>
+              <span className="truncate text-xs text-muted-foreground">
+                {user.email}
+              </span>
             </div>
             <ChevronsUpDownIcon className="ml-auto size-4" />
           </DropdownMenuTrigger>
@@ -85,45 +82,28 @@ export function NavUser({
               <DropdownMenuLabel className="p-0 font-normal">
                 <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
                   <Avatar>
-                    <AvatarImage src={user.avatar} alt={user.name} />
-                    <AvatarFallback>AG</AvatarFallback>
+                    <AvatarFallback className="bg-primary/10 text-accent-foreground">
+                      {initials(user.name)}
+                    </AvatarFallback>
                   </Avatar>
                   <div className="grid flex-1 text-left text-sm leading-tight">
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate font-medium">{user.name}</span>
-                      {isDemo && (
-                        <span className="rounded bg-amber-500/10 px-1 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                          Demo
-                        </span>
-                      )}
-                    </div>
-                    <span className="truncate text-xs">{user.email}</span>
+                    <span className="truncate font-medium">{user.name}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {user.email}
+                    </span>
                   </div>
                 </div>
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem>
-                <SparklesIcon />
-                Upgrade to Pro
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem render={<Link href="/settings" />}>
-                <BadgeCheckIcon />
-                Account
-              </DropdownMenuItem>
-              <DropdownMenuItem render={<Link href="/settings?tab=billing" />}>
-                <CreditCardIcon />
-                Billing
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
+            <DropdownMenuItem render={<Link href="/settings" />}>
+              <SettingsIcon />
+              Settings
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => void handleLogout()}>
               <LogOutIcon />
-              {isDemo ? 'Exit Demo Mode' : 'Log out'}
+              Log out
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

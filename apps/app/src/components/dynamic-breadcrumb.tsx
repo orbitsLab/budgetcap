@@ -12,19 +12,16 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 const labelMap: Record<string, string> = {
-  dashboard: 'Dashboard',
+  dashboard: 'Overview',
   accounts: 'Accounts',
   transactions: 'Transactions',
   transfers: 'Transfers',
-  cards: 'Cards',
-  crypto: 'Crypto',
+  budget: 'Budget',
+  envelopes: 'Envelopes',
+  goals: 'Goals',
   analytics: 'Analytics',
-  investments: 'Investments',
-  budgets: 'Budgets',
   settings: 'Settings',
-  notifications: 'Notifications',
-  'sign-in': 'Sign In',
-  'sign-up': 'Sign Up',
+  onboarding: 'Onboarding',
 };
 
 export function DynamicBreadcrumb() {
@@ -44,14 +41,7 @@ export function DynamicBreadcrumb() {
           const isLast = index === segments.length - 1;
 
           return (
-            <BreadcrumbItem
-              key={href}
-              className={
-                index === 0 && segments.length > 1
-                  ? 'hidden md:block'
-                  : undefined
-              }
-            >
+            <BreadcrumbItem key={href}>
               {isLast ? (
                 <BreadcrumbPage>{label}</BreadcrumbPage>
               ) : (
@@ -59,7 +49,7 @@ export function DynamicBreadcrumb() {
                   <BreadcrumbLink render={<Link href={href} />}>
                     {label}
                   </BreadcrumbLink>
-                  <BreadcrumbSeparator className="hidden md:block" />
+                  <BreadcrumbSeparator />
                 </>
               )}
             </BreadcrumbItem>

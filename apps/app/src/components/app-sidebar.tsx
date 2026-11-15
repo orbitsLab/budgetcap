@@ -10,15 +10,11 @@ import {
 } from '@budgetcap/ui/components/sidebar';
 import {
   ArrowLeftRightIcon,
-  BellIcon,
-  BriefcaseBusiness,
   ChartAreaIcon,
   Coins,
-  CreditCardIcon,
   LayoutDashboardIcon,
-  LifeBuoyIcon,
   MailIcon,
-  SettingsIcon,
+  SendIcon,
   TargetIcon,
   WalletIcon,
 } from '@budgetcap/ui/icons';
@@ -27,53 +23,40 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { getStoredUser } from '@/lib/auth-client';
 import { NavMain } from './nav-main';
-import { NavSecondary } from './nav-secondary';
 import { NavUser } from './nev-user';
 
+const fallbackUser = {
+  name: 'BudgetCap user',
+  email: '',
+};
+
 const data = {
-  user: {
-    name: 'Kuntal Majee',
-    email: 'test1234example@example.com',
-    avatar: '/avatars/user.jpg',
-  },
   navDaily: [
     { title: 'Overview', url: '/dashboard', icon: <LayoutDashboardIcon /> },
+  ],
+  navMoney: [
     { title: 'Accounts', url: '/accounts', icon: <WalletIcon /> },
     {
       title: 'Transactions',
       url: '/transactions',
       icon: <ArrowLeftRightIcon />,
     },
-    { title: 'Cards', url: '/cards', icon: <CreditCardIcon /> },
-  ],
-  navMoney: [
     {
-      title: 'Transactions & Transfers',
+      title: 'Transfers',
       url: '/transfers',
-      icon: <ArrowLeftRightIcon />,
+      icon: <SendIcon />,
     },
     { title: 'Budget', url: '/budget', icon: <Coins /> },
     { title: 'Envelopes', url: '/envelopes', icon: <MailIcon /> },
     { title: 'Goals', url: '/goals', icon: <TargetIcon /> },
-    // { title: 'Crypto', url: '/crypto', icon: <BitcoinIcon /> },
   ],
   navInsights: [
-    { title: 'Portfolio', url: '/portfolio', icon: <BriefcaseBusiness /> },
     { title: 'Analytics', url: '/analytics', icon: <ChartAreaIcon /> },
-  ],
-  // navAuth: [
-  //   { title: 'Sign In', url: '/sign-in', icon: <LogInIcon /> },
-  //   { title: 'Sign Up', url: '/sign-up', icon: <UserPlusIcon /> },
-  // ],
-  navSecondary: [
-    { title: 'Notifications', url: '/notifications', icon: <BellIcon /> },
-    { title: 'Settings', url: '/settings', icon: <SettingsIcon /> },
-    { title: 'Help & Support', url: '/support', icon: <LifeBuoyIcon /> },
   ],
 };
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
-  const [user, setUser] = useState(data.user);
+  const [user, setUser] = useState(fallbackUser);
 
   useEffect(() => {
     function syncUser() {
@@ -82,7 +65,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         setUser({
           name: stored.name || stored.email.split('@')[0],
           email: stored.email,
-          avatar: '/avatars/user.jpg',
         });
       }
     }
@@ -98,7 +80,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   return (
     <Sidebar variant="inset" {...props}>
-      <SidebarHeader>
+      <SidebarHeader className="gap-2.5">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" render={<Link href="/dashboard" />}>
@@ -112,7 +94,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-semibold">BudgetCap</span>
                 <span className="truncate text-xs text-muted-foreground">
-                  Dashboard
+                  Envelope budgeting
                 </span>
               </div>
             </SidebarMenuButton>
@@ -120,11 +102,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={data.navDaily} label="Daily" />
+        <NavMain items={data.navDaily} label="Overview" />
         <NavMain items={data.navMoney} label="Money" />
         <NavMain items={data.navInsights} label="Insights" />
-        {/* <NavMain items={data.navAuth} label="Auth" /> */}
-        <NavSecondary items={data.navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={user} />

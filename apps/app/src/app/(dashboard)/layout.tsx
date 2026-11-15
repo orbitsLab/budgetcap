@@ -4,11 +4,11 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from '@budgetcap/ui/components/sidebar';
-import { ThemeToggle } from '@budgetcap/ui/components/theme-toggle';
 import { AppSidebar } from '@/components/app-sidebar';
 import { CommandPalette } from '@/components/command-palette';
 import { DynamicBreadcrumb } from '@/components/dynamic-breadcrumb';
 import { SessionSync } from '@/components/providers/session-sync';
+import { ThemeToggle } from '@/components/theme-toggle';
 
 export default function DashboardLayout({
   children,
@@ -20,7 +20,7 @@ export default function DashboardLayout({
       <SessionSync />
       <AppSidebar />
       <SidebarInset>
-        <header className="flex h-16 shrink-0 items-center gap-2">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b">
           <div className="flex items-center gap-2 px-4">
             <SidebarTrigger className="-ml-1" />
             <Separator
@@ -37,7 +37,9 @@ export default function DashboardLayout({
           </div>
         </header>
         <CommandPalette />
-        <div className="flex flex-1 flex-col gap-4 p-4">{children}</div>
+        <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col p-4 md:p-6">
+          {children}
+        </main>
       </SidebarInset>
     </SidebarProvider>
   );
