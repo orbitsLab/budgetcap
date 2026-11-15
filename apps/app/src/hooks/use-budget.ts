@@ -180,6 +180,10 @@ export function useUpdateEnvelope() {
       name?: string;
       envelopeSetId?: string;
       initialAmountInPaise?: number;
+      isArchived?: boolean;
+      isGoal?: boolean;
+      goalAmountInPaise?: number | null;
+      goalDeadline?: string | null;
     }) => api.patch(`/api/envelopes/${envelopeId}`, body),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.budget.all() });

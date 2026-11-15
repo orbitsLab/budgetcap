@@ -4,7 +4,6 @@ import { useEffect } from 'react';
 import {
   ACTIVE_HOUSEHOLD_STORAGE_KEY,
   CURRENT_USER_STORAGE_KEY,
-  isDemoMode,
   saveSessionProfile,
 } from '@/lib/auth-client';
 
@@ -19,8 +18,6 @@ interface SessionResponse {
  */
 export function SessionSync() {
   useEffect(() => {
-    if (isDemoMode()) return;
-
     let cancelled = false;
 
     fetch('/api/auth/session')

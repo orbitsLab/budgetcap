@@ -23,22 +23,8 @@ export function useServerAccounts() {
   return useQuery({
     queryKey: queryKeys.accounts.list(householdId ?? undefined),
     enabled: !!householdId,
-    queryFn: async () => {
-      if (!householdId) return null;
-
-      try {
-        return await api.get<ServerAccount[]>(
-          `/api/households/${householdId}/accounts`,
-        );
-      } catch (err) {
-        console.warn(
-          'Backend /accounts unreachable, using seed fallback:',
-          err,
-        );
-        return null;
-      }
-    },
-    retry: 1,
+    queryFn: () =>
+      api.get<ServerAccount[]>(`/api/households/${householdId}/accounts`),
   });
 }
 
@@ -50,16 +36,16 @@ export function useCreateServerAccount() {
       name: string;
       type: 'CHECKING' | 'SAVINGS' | 'CASH';
       openingBalanceInPaise: number;
-      isDefault?: boolean;
     }) => {
       const householdId = getActiveHouseholdId();
       if (!householdId) {
-        throw new Error('No active household. Sign in to the budget server.');
+        throw new Error('No active household. Sign in again.');
       }
       return api.post(`/api/households/${householdId}/accounts`, payload);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.accounts.all() });
+      qc.invalidateQueries({ queryKey: queryKeys.reports.all() });
     },
   });
 }

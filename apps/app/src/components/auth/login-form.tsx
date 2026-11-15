@@ -12,17 +12,14 @@ import {
 import { Input } from '@budgetcap/ui/components/input';
 import { Label } from '@budgetcap/ui/components/label';
 import { toast } from '@budgetcap/ui/components/toast';
-import { Loader2, LogIn, Sparkles } from '@budgetcap/ui/icons';
+import { Loader2, LogIn } from '@budgetcap/ui/icons';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 import { useActionState, useEffect, useState, useTransition } from 'react';
 import { LoginState, loginUser } from '@/actions/auth';
-import {
-  hasCompletedOnboarding,
-  loginAsDemoUser,
-  setDemoMode,
-} from '@/lib/auth-client';
+import { api } from '@/lib/api';
+import { setOnboardingCompleted } from '@/lib/auth-client';
 
 const initialState: LoginState = {};
 
@@ -70,18 +67,60 @@ export default function LoginForm({
   const [passwordInput, setPasswordInput] = useState('');
 
   useEffect(() => {
-    if (state?.success) {
-      setDemoMode(false);
-      const targetRoute = hasCompletedOnboarding() ? '/budget' : '/onboarding';
-      router.push(targetRoute);
-      router.refresh();
+    if (!state?.success) {
+      if (state?.errors?._form) {
+        toast.add({
+          title: 'Login failed',
+          description: state.errors._form[0],
+        });
+      }
+      return;
     }
-    if (state?.errors?._form) {
-      toast.add({
-        title: 'Login failed',
-        description: state.errors._form[0],
-      });
+
+    let cancelled = false;
+
+    async function routeAfterLogin() {
+      let householdId: string | null = null;
+
+      try {
+        const session = await fetch('/api/auth/session').then((res) =>
+          res.ok ? res.json() : null,
+        );
+        householdId = (session?.householdId as string | null) ?? null;
+      } catch {
+        // No session data; fall through to onboarding.
+      }
+
+      if (householdId) {
+        let hasAccounts = true;
+
+        try {
+          const accounts = await api.get<unknown[]>(
+            `/api/households/${householdId}/accounts`,
+          );
+          hasAccounts = accounts.length > 0;
+        } catch {
+          // Keep dashboard as the safe destination when the check fails.
+        }
+
+        if (!cancelled) {
+          if (hasAccounts) setOnboardingCompleted(true);
+          router.push(hasAccounts ? '/dashboard' : '/onboarding');
+          router.refresh();
+        }
+        return;
+      }
+
+      if (!cancelled) {
+        router.push('/onboarding');
+        router.refresh();
+      }
     }
+
+    void routeAfterLogin();
+    return () => {
+      cancelled = true;
+    };
   }, [state, router]);
 
   useEffect(() => {
@@ -93,27 +132,16 @@ export default function LoginForm({
   }, [authError, googleEnabled]);
 
   function handleGoogleSignIn() {
-    setDemoMode(false);
     startGoogleTransition(async () => {
       await signIn('google', { callbackUrl: '/onboarding' });
     });
   }
 
-  function handleDemoSignIn() {
-    loginAsDemoUser();
-    toast.add({
-      title: 'Demo Mode Activated',
-      description: 'Signed in as Demo User with full fintech data.',
-    });
-    router.push('/dashboard');
-    router.refresh();
-  }
-
   return (
-    <Card className="w-full max-w-sm shadow-xl shadow-black/5 dark:shadow-black/30">
+    <Card className="w-full max-w-sm">
       <CardHeader className="space-y-1">
-        <CardTitle className="text-2xl font-bold">Welcome back</CardTitle>
-        <CardDescription>Sign in to your Budgetcap account</CardDescription>
+        <CardTitle className="text-xl font-semibold">Sign in</CardTitle>
+        <CardDescription>Use your BudgetCap account.</CardDescription>
       </CardHeader>
 
       {googleEnabled && (
@@ -208,29 +236,11 @@ export default function LoginForm({
             )}
           </Button>
 
-          <div className="w-full flex items-center gap-2 my-1">
-            <div className="flex-1 h-px bg-border" />
-            <span className="text-[11px] text-muted-foreground uppercase font-medium tracking-wider">
-              or preview
-            </span>
-            <div className="flex-1 h-px bg-border" />
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full gap-2 border-dashed hover:border-primary/50 hover:bg-primary/5"
-            onClick={handleDemoSignIn}
-          >
-            <Sparkles className="size-4 text-amber-500 dark:text-amber-400" />
-            Explore Demo Mode
-          </Button>
-
           <p className="text-center text-sm text-muted-foreground mt-1">
             Don&apos;t have an account?{' '}
             <Link
               href="/register"
-              className="font-medium text-primary hover:underline"
+              className="font-medium text-accent-foreground hover:underline"
               id="go-to-register-link"
             >
               Create one

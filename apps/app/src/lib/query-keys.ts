@@ -36,4 +36,9 @@ export const queryKeys = {
     list: (householdId: string, filters?: Record<string, unknown>) =>
       [...queryKeys.transactions.all(), householdId, 'list', filters] as const,
   },
+  reports: {
+    all: () => ['reports'] as const,
+    byHousehold: (householdId: string, month: number, year: number) =>
+      [...queryKeys.reports.all(), householdId, { month, year }] as const,
+  },
 } as const;

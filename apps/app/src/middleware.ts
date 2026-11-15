@@ -7,15 +7,12 @@ const SESSION_COOKIES = [
   'authjs.session-token',
   '__Secure-authjs.session-token',
 ];
-const DEMO_COOKIE = 'budgetcap_demo';
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const isAuthPage =
     pathname.startsWith('/login') || pathname.startsWith('/register');
-  const isLoggedIn =
-    SESSION_COOKIES.some((name) => req.cookies.has(name)) ||
-    req.cookies.has(DEMO_COOKIE);
+  const isLoggedIn = SESSION_COOKIES.some((name) => req.cookies.has(name));
 
   // Redirect logged-in users away from auth pages
   if (isLoggedIn && isAuthPage) {
@@ -36,5 +33,5 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|.*\\.png$).*)'],
+  matcher: ['/((?!api|_next/static|_next/image|.*\\..*).*)'],
 };
