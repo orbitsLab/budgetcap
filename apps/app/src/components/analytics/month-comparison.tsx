@@ -3,155 +3,137 @@
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from '@budgetcap/ui/components/card';
-import {
-  type ChartConfig,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from '@budgetcap/ui/components/chart';
+import { Skeleton } from '@budgetcap/ui/components/skeleton';
 import { useMemo } from 'react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  LabelList,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import { monthComparisons } from '@/lib/seed';
+import type { ReportsPayload } from '@/hooks/use-server-reports';
+import { monthKey } from '@/lib/analytics';
+import { formatCurrency } from '@/lib/currency';
 
-const chartConfig = {
-  thisMonth: {
-    label: 'This Month',
-    color: 'var(--color-primary)',
-  },
-  lastMonth: {
-    label: 'Last Month',
-    color: 'var(--color-muted-foreground)',
-  },
-} satisfies ChartConfig;
+export function MonthComparison({
+  reports,
+  month,
+  year,
+  isPending,
+}: {
+  reports: ReportsPayload | null | undefined;
+  month: number;
+  year: number;
+  isPending: boolean;
+}) {
+  const rows = useMemo(() => {
+    const previousDate = new Date(year, month - 2, 1);
+    const currentKey = monthKey(year, month);
+    const previousKey = monthKey(
+      previousDate.getFullYear(),
+      previousDate.getMonth() + 1,
+    );
 
-function ChangeLabel(props: Record<string, unknown>) {
-  const { x, y, width, index } = props as {
-    x: number;
-    y: number;
-    width: number;
-    index: number;
-  };
-  const row = monthComparisons[index];
-  if (!row || row.lastMonth === 0) return null;
-  const pct = Math.round(
-    ((row.thisMonth - row.lastMonth) / row.lastMonth) * 100,
+    const envelopeNames = new Map<string, string>();
+    for (const set of reports?.envelopeSets ?? []) {
+      for (const envelope of set.envelopes) {
+        envelopeNames.set(envelope.id, envelope.name);
+      }
+    }
+
+    const current = new Map<string, number>();
+    const previous = new Map<string, number>();
+
+    for (const transaction of reports?.transactions ?? []) {
+      if (transaction.type !== 'EXPENSE') continue;
+      const key = transaction.date.slice(0, 7);
+      if (key !== currentKey && key !== previousKey) continue;
+
+      const name = transaction.envelopeId
+        ? (envelopeNames.get(transaction.envelopeId) ?? 'Unassigned')
+        : 'Unassigned';
+      const target = key === currentKey ? current : previous;
+      target.set(name, (target.get(name) ?? 0) + transaction.amountInPaise);
+    }
+
+    return Array.from(
+      new Set([...current.keys(), ...previous.keys()]),
+      (name) => ({
+        name,
+        current: current.get(name) ?? 0,
+        previous: previous.get(name) ?? 0,
+      }),
+    ).sort((a, b) => b.current + b.previous - (a.current + a.previous));
+  }, [reports, month, year]);
+
+  const previousLabel = new Date(year, month - 2, 1).toLocaleDateString(
+    'en-IN',
+    { month: 'short' },
   );
-  if (pct === 0) return null;
-  const isUp = pct > 0;
-  return (
-    <text
-      x={x + width / 2}
-      y={y - 6}
-      textAnchor="middle"
-      className={`text-[10px] font-medium tabular-nums ${isUp ? 'fill-rose-500' : 'fill-emerald-500'}`}
-    >
-      {isUp ? '+' : ''}
-      {pct}%
-    </text>
+  const currentLabel = new Date(year, month - 1, 1).toLocaleDateString(
+    'en-IN',
+    { month: 'short' },
   );
-}
-
-export function MonthComparison() {
-  const totals = useMemo(() => {
-    const thisMonth = monthComparisons.reduce((s, r) => s + r.thisMonth, 0);
-    const lastMonth = monthComparisons.reduce((s, r) => s + r.lastMonth, 0);
-    return { thisMonth, lastMonth };
-  }, []);
 
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle>Month vs Last Month</CardTitle>
-            <CardDescription>
-              <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                <span className="flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-primary" />
-                  This Month{' '}
-                  <span className="font-medium tabular-nums text-foreground">
-                    ${totals.thisMonth.toLocaleString()}
-                  </span>
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-muted-foreground/30" />
-                  Last Month{' '}
-                  <span className="font-medium tabular-nums text-foreground">
-                    ${totals.lastMonth.toLocaleString()}
-                  </span>
-                </span>
-              </span>
-            </CardDescription>
-          </div>
-        </div>
+        <CardTitle className="text-base font-medium">
+          Month over month
+        </CardTitle>
       </CardHeader>
-      <CardContent className="min-w-0">
-        <ChartContainer config={chartConfig} className="h-[280px] w-full">
-          <BarChart
-            data={monthComparisons}
-            margin={{ top: 24, right: 8, bottom: 0, left: -20 }}
-            barGap={4}
-          >
-            <CartesianGrid
-              strokeDasharray="3 3"
-              vertical={false}
-              stroke="var(--color-border)"
-              strokeOpacity={0.5}
-            />
-            <XAxis
-              dataKey="category"
-              tickLine={false}
-              axisLine={false}
-              fontSize={11}
-              tickMargin={8}
-              stroke="var(--color-muted-foreground)"
-              tickFormatter={(v: string) =>
-                v.length > 8 ? `${v.slice(0, 7)}...` : v
-              }
-            />
-            <YAxis
-              tickLine={false}
-              axisLine={false}
-              fontSize={11}
-              tickMargin={8}
-              stroke="var(--color-muted-foreground)"
-              tickFormatter={(v: number) => `$${v}`}
-            />
-            <ChartTooltip
-              content={
-                <ChartTooltipContent
-                  formatter={(value) => `$${Number(value).toLocaleString()}`}
-                />
-              }
-            />
-            <Bar
-              dataKey="lastMonth"
-              fill="var(--color-muted-foreground)"
-              fillOpacity={0.3}
-              radius={[4, 4, 0, 0]}
-              barSize={18}
-            />
-            <Bar
-              dataKey="thisMonth"
-              fill="var(--color-primary)"
-              radius={[4, 4, 0, 0]}
-              barSize={18}
-            >
-              <LabelList dataKey="thisMonth" content={<ChangeLabel />} />
-            </Bar>
-          </BarChart>
-        </ChartContainer>
+      <CardContent>
+        {isPending ? (
+          <Skeleton className="h-56 w-full" />
+        ) : rows.length === 0 ? (
+          <p className="flex h-56 items-center justify-center text-sm text-muted-foreground">
+            No spending in this or the previous month.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b text-xs text-muted-foreground">
+                  <th className="py-2 text-left font-medium">Envelope</th>
+                  <th className="py-2 text-right font-medium">
+                    {previousLabel}
+                  </th>
+                  <th className="py-2 text-right font-medium">
+                    {currentLabel}
+                  </th>
+                  <th className="py-2 text-right font-medium">Change</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => {
+                  const change = row.current - row.previous;
+                  return (
+                    <tr key={row.name} className="border-b last:border-0">
+                      <td className="max-w-[180px] truncate py-2.5">
+                        {row.name}
+                      </td>
+                      <td className="py-2.5 text-right tabular-nums text-muted-foreground">
+                        {formatCurrency(row.previous)}
+                      </td>
+                      <td className="py-2.5 text-right tabular-nums">
+                        {formatCurrency(row.current)}
+                      </td>
+                      <td
+                        className={
+                          change > 0
+                            ? 'py-2.5 text-right tabular-nums text-destructive'
+                            : change < 0
+                              ? 'py-2.5 text-right tabular-nums text-accent-foreground'
+                              : 'py-2.5 text-right tabular-nums text-muted-foreground'
+                        }
+                      >
+                        {change > 0 ? '+' : ''}
+                        {formatCurrency(change)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

@@ -10,6 +10,7 @@ import {
 } from '@budgetcap/ui/components/card';
 import { Input } from '@budgetcap/ui/components/input';
 import { Label } from '@budgetcap/ui/components/label';
+import { NumberInput } from '@budgetcap/ui/components/number-input';
 import { toast } from '@budgetcap/ui/components/toast';
 import {
   ArrowRight,
@@ -32,9 +33,9 @@ import { api } from '@/lib/api';
 import {
   getActiveHouseholdId,
   getStoredUser,
-  setDemoMode,
   setOnboardingCompleted,
 } from '@/lib/auth-client';
+import { formatCurrency } from '@/lib/currency';
 
 interface PresetEnvelope {
   id: string;
@@ -67,13 +68,6 @@ const defaultPresets: PresetEnvelope[] = [
   },
 ];
 
-const currencies = [
-  { symbol: '₹', code: 'INR', name: 'Indian Rupee' },
-  { symbol: '$', code: 'USD', name: 'US Dollar' },
-  { symbol: '€', code: 'EUR', name: 'Euro' },
-  { symbol: '£', code: 'GBP', name: 'British Pound' },
-];
-
 async function syncOnboardingAccount(
   householdId: string,
   accountName: string,
@@ -84,7 +78,6 @@ async function syncOnboardingAccount(
     name: accountName,
     type: accountType,
     openingBalanceInPaise: Math.round(balance * 100),
-    isDefault: true,
   });
 }
 
@@ -118,12 +111,10 @@ export function OnboardingWizard() {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Step 1: Household & Currency
+  // Step 1: Household
   const [householdName, setHouseholdName] = useState(
     user?.name ? `${user.name}'s Household` : 'My Household',
   );
-  const [selectedCurrency, setSelectedCurrency] = useState('₹');
-  const [monthlyIncome, setMonthlyIncome] = useState('50000');
 
   // Step 2: First Money Account
   const [accountName, setAccountName] = useState('Primary Checking');
@@ -196,7 +187,6 @@ export function OnboardingWizard() {
       await syncOnboardingEnvelopes(householdId, envelopes);
 
       setOnboardingCompleted(true);
-      setDemoMode(false);
 
       toast.add({
         title: 'Setup Complete!',
@@ -204,7 +194,7 @@ export function OnboardingWizard() {
           'Your account and envelopes are ready. Welcome to BudgetCap!',
       });
 
-      router.push('/budget');
+      router.push('/dashboard');
       router.refresh();
     } catch (err) {
       console.error('Onboarding submission failed:', err);
@@ -226,7 +216,7 @@ export function OnboardingWizard() {
       <div className="mb-8">
         <div className="flex items-center justify-between mb-3">
           {[
-            { num: 1, label: 'Profile' },
+            { num: 1, label: 'Household' },
             { num: 2, label: 'Account' },
             { num: 3, label: 'Envelopes' },
             { num: 4, label: 'Review' },
@@ -238,7 +228,7 @@ export function OnboardingWizard() {
                   step > s.num
                     ? 'bg-primary text-primary-foreground'
                     : step === s.num
-                      ? 'bg-primary/20 text-primary ring-2 ring-primary ring-offset-2 ring-offset-background'
+                      ? 'bg-primary/20 text-accent-foreground ring-2 ring-primary ring-offset-2 ring-offset-background'
                       : 'bg-muted text-muted-foreground',
                 )}
               >
@@ -266,7 +256,7 @@ export function OnboardingWizard() {
       </div>
 
       {/* Step card container */}
-      <Card className="shadow-xl shadow-black/5 dark:shadow-black/30 border-border">
+      <Card>
         <AnimatePresence mode="wait">
           {step === 1 && (
             <motion.div
@@ -276,74 +266,25 @@ export function OnboardingWizard() {
               exit={{ opacity: 0, x: -20 }}
               transition={{ duration: 0.2 }}
             >
-              <CardHeader>
-                <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary mb-2">
+              <CardHeader className="pb-4">
+                <div className="size-10 rounded-xl bg-primary/10 flex items-center justify-center text-accent-foreground mb-2">
                   <Home className="size-5" />
                 </div>
-                <CardTitle className="text-xl">
-                  Welcome! Let’s personalize your budget
-                </CardTitle>
+                <CardTitle className="text-xl">Name your household</CardTitle>
                 <p className="text-sm text-muted-foreground">
-                  Give your household a name and pick your primary working
-                  currency.
+                  The household is the shared space for accounts and envelopes.
                 </p>
               </CardHeader>
-              <CardContent className="space-y-5">
+              <CardContent className="space-y-5 pb-4">
                 <div className="space-y-2">
-                  <Label htmlFor="householdName">Household Name</Label>
+                  <Label htmlFor="householdName">Household name</Label>
                   <Input
                     id="householdName"
                     value={householdName}
                     onChange={(e) => setHouseholdName(e.target.value)}
-                    placeholder="e.g. Majee Family Budget"
+                    placeholder="Sharma Family…"
+                    autoComplete="organization"
                   />
-                </div>
-
-                <div className="space-y-2">
-                  <Label>Primary Currency</Label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {currencies.map((curr) => (
-                      <button
-                        type="button"
-                        key={curr.code}
-                        onClick={() => setSelectedCurrency(curr.symbol)}
-                        className={cn(
-                          'flex flex-col items-center justify-center p-3 rounded-lg border text-sm font-medium transition-all',
-                          selectedCurrency === curr.symbol
-                            ? 'border-primary bg-primary/10 text-primary ring-1 ring-primary'
-                            : 'border-border bg-card hover:bg-muted/50 text-foreground',
-                        )}
-                      >
-                        <span className="text-xl font-bold">{curr.symbol}</span>
-                        <span className="text-xs text-muted-foreground mt-1">
-                          {curr.code}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="monthlyIncome">
-                    Estimated Monthly Income
-                  </Label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-2.5 text-muted-foreground text-sm font-semibold">
-                      {selectedCurrency}
-                    </span>
-                    <Input
-                      id="monthlyIncome"
-                      type="number"
-                      value={monthlyIncome}
-                      onChange={(e) => setMonthlyIncome(e.target.value)}
-                      className="pl-8"
-                      placeholder="50000"
-                    />
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    This helps calculate envelope allocations for the zero-based
-                    budget.
-                  </p>
                 </div>
               </CardContent>
               <CardFooter className="flex justify-end pt-4">
@@ -366,8 +307,8 @@ export function OnboardingWizard() {
               exit={{ opacity: 0, x: -20 }}
               transition={{ duration: 0.2 }}
             >
-              <CardHeader>
-                <div className="size-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-500 mb-2">
+              <CardHeader className="pb-4">
+                <div className="mb-2 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-accent-foreground">
                   <Wallet className="size-5" />
                 </div>
                 <CardTitle className="text-xl">
@@ -378,7 +319,7 @@ export function OnboardingWizard() {
                   wallet.
                 </p>
               </CardHeader>
-              <CardContent className="space-y-5">
+              <CardContent className="space-y-5 pb-4">
                 <div className="space-y-2">
                   <Label htmlFor="accountName">Account Name</Label>
                   <Input
@@ -415,6 +356,7 @@ export function OnboardingWizard() {
                       <button
                         type="button"
                         key={item.type}
+                        aria-pressed={accountType === item.type}
                         onClick={() =>
                           setAccountType(
                             item.type as 'CHECKING' | 'SAVINGS' | 'CASH',
@@ -423,7 +365,7 @@ export function OnboardingWizard() {
                         className={cn(
                           'flex flex-col items-center justify-center p-3 rounded-lg border text-center transition-all',
                           accountType === item.type
-                            ? 'border-primary bg-primary/10 text-primary ring-1 ring-primary'
+                            ? 'border-primary bg-primary/10 text-accent-foreground ring-1 ring-primary'
                             : 'border-border bg-card hover:bg-muted/50 text-foreground',
                         )}
                       >
@@ -445,11 +387,10 @@ export function OnboardingWizard() {
                   </Label>
                   <div className="relative">
                     <span className="absolute left-3 top-2.5 text-muted-foreground text-sm font-semibold">
-                      {selectedCurrency}
+                      ₹
                     </span>
-                    <Input
+                    <NumberInput
                       id="openingBalance"
-                      type="number"
                       value={openingBalance}
                       onChange={(e) => setOpeningBalance(e.target.value)}
                       className="pl-8"
@@ -485,17 +426,17 @@ export function OnboardingWizard() {
               exit={{ opacity: 0, x: -20 }}
               transition={{ duration: 0.2 }}
             >
-              <CardHeader>
-                <div className="size-10 rounded-xl bg-violet-500/10 flex items-center justify-center text-violet-500 mb-2">
+              <CardHeader className="pb-4">
+                <div className="mb-2 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-accent-foreground">
                   <FolderOpen className="size-5" />
                 </div>
                 <CardTitle className="text-xl">Set up your envelopes</CardTitle>
                 <p className="text-sm text-muted-foreground">
-                  Goodbudget organizes your spending into envelopes. Adjust
-                  target amounts to fit your monthly expenses.
+                  Envelopes split the budget into categories. Adjust the default
+                  fill amount for each one.
                 </p>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-4 pb-4">
                 {/* Envelope list */}
                 <div className="space-y-2.5 max-h-[280px] overflow-y-auto pr-1">
                   {envelopes.map((env) => (
@@ -513,10 +454,10 @@ export function OnboardingWizard() {
                       </div>
                       <div className="relative w-32 shrink-0">
                         <span className="absolute left-2.5 top-2 text-xs font-semibold text-muted-foreground">
-                          {selectedCurrency}
+                          ₹
                         </span>
-                        <Input
-                          type="number"
+                        <NumberInput
+                          aria-label={`${env.name} target amount`}
                           value={env.targetAmount || ''}
                           onChange={(e) =>
                             handleUpdateAmount(env.id, Number(e.target.value))
@@ -529,6 +470,7 @@ export function OnboardingWizard() {
                         onClick={() => handleRemoveEnvelope(env.id)}
                         className="text-muted-foreground hover:text-destructive p-1 rounded transition-colors"
                         title="Remove envelope"
+                        aria-label={`Remove ${env.name}`}
                       >
                         <Trash2 className="size-4" />
                       </button>
@@ -543,6 +485,7 @@ export function OnboardingWizard() {
                   </span>
                   <div className="flex gap-2">
                     <Input
+                      aria-label="New envelope name"
                       value={newEnvelopeName}
                       onChange={(e) => setNewEnvelopeName(e.target.value)}
                       placeholder="e.g. Subscriptions, Travel"
@@ -550,10 +493,10 @@ export function OnboardingWizard() {
                     />
                     <div className="relative w-28 shrink-0">
                       <span className="absolute left-2.5 top-2 text-xs font-semibold text-muted-foreground">
-                        {selectedCurrency}
+                        ₹
                       </span>
-                      <Input
-                        type="number"
+                      <NumberInput
+                        aria-label="New envelope amount"
                         value={newEnvelopeAmount}
                         onChange={(e) => setNewEnvelopeAmount(e.target.value)}
                         placeholder="1000"
@@ -578,8 +521,7 @@ export function OnboardingWizard() {
                     Total Budgeted:
                   </span>
                   <span className="font-bold text-foreground">
-                    {selectedCurrency}
-                    {totalBudgeted.toLocaleString()}
+                    ₹{totalBudgeted.toLocaleString()}
                   </span>
                 </div>
               </CardContent>
@@ -606,39 +548,35 @@ export function OnboardingWizard() {
               exit={{ opacity: 0, x: -20 }}
               transition={{ duration: 0.2 }}
             >
-              <CardHeader>
-                <div className="size-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-500 mb-2">
+              <CardHeader className="pb-4">
+                <div className="mb-2 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-accent-foreground">
                   <CheckCircle2 className="size-5" />
                 </div>
-                <CardTitle className="text-xl">
-                  Ready to launch your budget
-                </CardTitle>
+                <CardTitle className="text-xl">Ready to start</CardTitle>
                 <p className="text-sm text-muted-foreground">
-                  Review your initial financial setup before entering BudgetCap.
+                  Review the household setup before opening the dashboard.
                 </p>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-4 pb-4">
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="p-3 rounded-lg border bg-card">
+                  <div className="p-3 rounded-lg bg-muted/40">
                     <span className="text-xs text-muted-foreground block">
                       Primary Account
                     </span>
                     <span className="text-sm font-semibold">{accountName}</span>
-                    <span className="text-xs text-emerald-600 dark:text-emerald-400 font-bold block mt-1">
-                      {selectedCurrency}
-                      {numOpeningBalance.toLocaleString()}
+                    <span className="mt-1 block text-xs font-medium tabular-nums text-muted-foreground">
+                      {formatCurrency(Math.round(numOpeningBalance * 100))}
                     </span>
                   </div>
-                  <div className="p-3 rounded-lg border bg-card">
+                  <div className="p-3 rounded-lg bg-muted/40">
                     <span className="text-xs text-muted-foreground block">
                       Active Envelopes
                     </span>
                     <span className="text-sm font-semibold">
                       {envelopes.length} Envelopes
                     </span>
-                    <span className="text-xs text-primary font-bold block mt-1">
-                      {selectedCurrency}
-                      {totalBudgeted.toLocaleString()} Total
+                    <span className="mt-1 block text-xs font-medium tabular-nums text-muted-foreground">
+                      {formatCurrency(Math.round(totalBudgeted * 100))} total
                     </span>
                   </div>
                 </div>
@@ -647,8 +585,8 @@ export function OnboardingWizard() {
                   className={cn(
                     'p-4 rounded-xl border flex items-center justify-between',
                     unallocatedAmount >= 0
-                      ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-950 dark:text-emerald-200'
-                      : 'bg-amber-500/10 border-amber-500/20 text-amber-950 dark:text-amber-200',
+                      ? 'bg-muted/40'
+                      : 'bg-destructive/10 border-destructive/20',
                   )}
                 >
                   <div>
@@ -663,20 +601,19 @@ export function OnboardingWizard() {
                         : 'Your monthly budget targets exceed your starting balance.'}
                     </p>
                   </div>
-                  <span className="text-lg font-bold">
-                    {selectedCurrency}
-                    {Math.abs(unallocatedAmount).toLocaleString()}
+                  <span className="text-lg font-semibold tabular-nums">
+                    {formatCurrency(
+                      Math.round(Math.abs(unallocatedAmount) * 100),
+                    )}
                   </span>
                 </div>
 
                 <div className="text-xs text-muted-foreground p-3 rounded-lg bg-muted/40 space-y-1">
-                  <p className="font-semibold text-foreground">
-                    Goodbudget Zero-Based Rule:
-                  </p>
+                  <p className="font-semibold text-foreground">Envelope rule</p>
                   <p>
-                    Every expense you log will subtract directly from its
-                    designated envelope. When an envelope reaches zero, you
-                    pause spending in that category.
+                    Every expense subtracts from its envelope. When an envelope
+                    reaches zero, that category is out of money until you
+                    allocate more.
                   </p>
                 </div>
               </CardContent>
@@ -691,17 +628,17 @@ export function OnboardingWizard() {
                 <Button
                   onClick={handleFinish}
                   disabled={isSubmitting}
-                  className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white"
+                  className="gap-2"
                 >
                   {isSubmitting ? (
                     <>
                       <Loader2 className="size-4 animate-spin" />
-                      Setting Up…
+                      Setting up…
                     </>
                   ) : (
                     <>
                       <Check className="size-4" />
-                      Complete Setup & Launch Dashboard
+                      Open dashboard
                     </>
                   )}
                 </Button>
