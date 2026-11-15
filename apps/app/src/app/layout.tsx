@@ -1,5 +1,5 @@
 import { TooltipProvider } from '@budgetcap/ui/components/tooltip';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import { QueryProvider } from '@/components/providers/query-provider';
 import { ThemeProvider } from '@/components/providers/theme-provider';
@@ -16,8 +16,17 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'BudgetCap — Finance Dashboard',
-  description: 'Track accounts, spending, and budgets in one place.',
+  title: 'BudgetCap — Envelope budgeting',
+  description:
+    'Track accounts, allocate income into envelopes, and see what is left.',
+};
+
+export const viewport: Viewport = {
+  colorScheme: 'light dark',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
+  ],
 };
 
 export default function RootLayout({
@@ -31,12 +40,13 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased font-sans`}
       suppressHydrationWarning
     >
-      <body className={`min-h-full flex flex-col`}>
+      <body className="flex min-h-full flex-col">
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
           enableSystem
           disableTransitionOnChange
+          storageKey="budgetcap-theme"
         >
           <QueryProvider>
             <TooltipProvider>{children}</TooltipProvider>
