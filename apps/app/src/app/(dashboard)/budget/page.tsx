@@ -1,9 +1,11 @@
+import type { Metadata } from 'next';
 import { BudgetPageClient } from '@/components/budget/budget-page-client';
 
+export const metadata: Metadata = {
+  title: 'Budget | BudgetCap',
+  description: 'Allocate income into envelopes and track what is left.',
+};
+
 export default function BudgetPage() {
-  return (
-    <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
-      <BudgetPageClient />
-    </div>
-  );
+  return <BudgetPageClient />;
 }
