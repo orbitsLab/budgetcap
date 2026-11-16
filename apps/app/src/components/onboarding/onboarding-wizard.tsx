@@ -28,93 +28,94 @@ import {
 import { cn } from '@budgetcap/ui/lib/utils';
 import { AnimatePresence, motion } from 'motion/react';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
-import { api } from '@/lib/api';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useActiveHouseholdId } from '@/hooks/use-active-household';
 import {
-  getActiveHouseholdId,
-  getStoredUser,
-  setOnboardingCompleted,
-} from '@/lib/auth-client';
-import { formatCurrency } from '@/lib/currency';
+  useCreateEnvelope,
+  useCreateEnvelopeSet,
+  useFillAllAllocations,
+} from '@/hooks/use-budget';
+import { useHousehold } from '@/hooks/use-household';
+import {
+  useCreateServerAccount,
+  useServerAccounts,
+} from '@/hooks/use-server-accounts';
+import { useCreateTransaction } from '@/hooks/use-server-transactions';
+import { api } from '@/lib/api';
+import { getStoredUser, setOnboardingCompleted } from '@/lib/auth-client';
+import { formatCurrency, toPaise } from '@/lib/currency';
+import { todayInputValue, toNoonIso } from '@/lib/dates';
+
+/** Server records created so far, so a retry after a failure skips them. */
+interface CreatedRecords {
+  householdRenamed?: boolean;
+  accountId?: string;
+  startingBalanceRecorded?: boolean;
+  envelopeSetId?: string;
+  envelopeIds?: string[];
+  allocated?: boolean;
+}
 
 interface PresetEnvelope {
   id: string;
   name: string;
-  targetAmount: number;
+  /** Typed rupee amount, kept as text so partial decimals like `12.` survive. */
+  targetAmount: string;
   category: string;
 }
 
 const defaultPresets: PresetEnvelope[] = [
-  { id: '1', name: 'Groceries', targetAmount: 8000, category: 'Food' },
-  { id: '2', name: 'Housing & Rent', targetAmount: 20000, category: 'Housing' },
-  { id: '3', name: 'Utilities & Bills', targetAmount: 4000, category: 'Bills' },
+  { id: '1', name: 'Groceries', targetAmount: '8000', category: 'Food' },
+  {
+    id: '2',
+    name: 'Housing & Rent',
+    targetAmount: '20000',
+    category: 'Housing',
+  },
+  {
+    id: '3',
+    name: 'Utilities & Bills',
+    targetAmount: '4000',
+    category: 'Bills',
+  },
   {
     id: '4',
     name: 'Transportation & Fuel',
-    targetAmount: 3000,
+    targetAmount: '3000',
     category: 'Transport',
   },
   {
     id: '5',
     name: 'Dining Out & Leisure',
-    targetAmount: 3000,
+    targetAmount: '3000',
     category: 'Lifestyle',
   },
   {
     id: '6',
     name: 'Emergency & Savings',
-    targetAmount: 5000,
+    targetAmount: '5000',
     category: 'Savings',
   },
 ];
 
-async function syncOnboardingAccount(
-  householdId: string,
-  accountName: string,
-  accountType: 'CHECKING' | 'SAVINGS' | 'CASH',
-  balance: number,
-) {
-  await api.post(`/api/households/${householdId}/accounts`, {
-    name: accountName,
-    type: accountType,
-    openingBalanceInPaise: Math.round(balance * 100),
-  });
-}
-
-async function syncOnboardingEnvelopes(
-  householdId: string,
-  envelopes: PresetEnvelope[],
-) {
-  const setRes = await api.post<{ id: string }>(
-    `/api/households/${householdId}/envelope-sets`,
-    { name: 'Monthly Budget' },
-  );
-  const setId = setRes?.id;
-  if (!setId) {
-    throw new Error('The budget server did not return an envelope set.');
-  }
-
-  await Promise.all(
-    envelopes.map((env) =>
-      api.post(`/api/envelope-sets/${setId}/envelopes`, {
-        name: env.name,
-        initialAmountInPaise: Math.round(env.targetAmount * 100),
-      }),
-    ),
-  );
-}
-
 export function OnboardingWizard() {
   const router = useRouter();
-  const user = getStoredUser();
+  const householdId = useActiveHouseholdId();
+  const accountsQuery = useServerAccounts();
+  const householdQuery = useHousehold();
+  const createAccount = useCreateServerAccount();
+  const createTransaction = useCreateTransaction();
+  const createEnvelopeSet = useCreateEnvelopeSet();
+  const createEnvelope = useCreateEnvelope();
+  const fillAllocations = useFillAllAllocations();
+  const created = useRef<CreatedRecords>({});
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Step 1: Household
-  const [householdName, setHouseholdName] = useState(
-    user?.name ? `${user.name}'s Household` : 'My Household',
-  );
+  const [householdName, setHouseholdName] = useState('');
+  const householdNameEdited = useRef(false);
 
   // Step 2: First Money Account
   const [accountName, setAccountName] = useState('Primary Checking');
@@ -128,9 +129,29 @@ export function OnboardingWizard() {
   const [newEnvelopeName, setNewEnvelopeName] = useState('');
   const [newEnvelopeAmount, setNewEnvelopeAmount] = useState('2000');
 
+  const hasAccounts = (accountsQuery.data?.length ?? 0) > 0;
+
+  // A household that already has accounts has finished setup.
+  useEffect(() => {
+    if (hasAccounts && !isSubmitting) router.replace('/dashboard');
+  }, [hasAccounts, isSubmitting, router]);
+
+  // Prefill the household name chosen at registration, falling back to the user's name.
+  useEffect(() => {
+    if (householdNameEdited.current || householdQuery.isPending) return;
+    const user = getStoredUser();
+    setHouseholdName(
+      householdQuery.data?.name ??
+        (user?.name ? `${user.name}'s Household` : 'My Household'),
+    );
+  }, [householdQuery.data, householdQuery.isPending]);
+
   const totalBudgeted = useMemo(
     () =>
-      envelopes.reduce((acc, env) => acc + (Number(env.targetAmount) || 0), 0),
+      envelopes.reduce(
+        (acc, env) => acc + (Number.parseFloat(env.targetAmount) || 0),
+        0,
+      ),
     [envelopes],
   );
 
@@ -144,7 +165,7 @@ export function OnboardingWizard() {
       {
         id: `env-${Date.now()}`,
         name: newEnvelopeName.trim(),
-        targetAmount: Number(newEnvelopeAmount) || 0,
+        targetAmount: newEnvelopeAmount,
         category: 'Custom',
       },
     ]);
@@ -156,14 +177,13 @@ export function OnboardingWizard() {
     setEnvelopes((prev) => prev.filter((e) => e.id !== id));
   }
 
-  function handleUpdateAmount(id: string, amount: number) {
+  function handleUpdateAmount(id: string, amount: string) {
     setEnvelopes((prev) =>
       prev.map((e) => (e.id === id ? { ...e, targetAmount: amount } : e)),
     );
   }
 
   async function handleFinish() {
-    const householdId = getActiveHouseholdId();
     if (!householdId) {
       toast.add({
         title: 'Not connected to the budget server',
@@ -173,39 +193,88 @@ export function OnboardingWizard() {
       return;
     }
 
+    const done = created.current;
+    const now = new Date();
+    const month = now.getMonth() + 1;
+    const year = now.getFullYear();
+
     setIsSubmitting(true);
     try {
-      await api.patch(`/api/households/${householdId}`, {
-        name: householdName.trim(),
-      });
-      await syncOnboardingAccount(
-        householdId,
-        accountName,
-        accountType,
-        numOpeningBalance,
-      );
-      await syncOnboardingEnvelopes(householdId, envelopes);
+      if (!done.householdRenamed) {
+        await api.patch(`/api/households/${householdId}`, {
+          name: householdName.trim(),
+        });
+        done.householdRenamed = true;
+      }
+
+      // The starting balance is recorded as income so it can be budgeted this month.
+      if (!done.accountId) {
+        const account = await createAccount.mutateAsync({
+          name: accountName.trim(),
+          type: accountType,
+          openingBalanceInPaise: 0,
+        });
+        done.accountId = account.id;
+      }
+      const startingBalance = toPaise(numOpeningBalance);
+      if (!done.startingBalanceRecorded && startingBalance > 0) {
+        await createTransaction.mutateAsync({
+          type: 'INCOME',
+          amountInPaise: startingBalance,
+          payee: 'Starting balance',
+          accountId: done.accountId,
+          date: toNoonIso(todayInputValue()),
+        });
+      }
+      done.startingBalanceRecorded = true;
+
+      if (!done.envelopeSetId) {
+        const set = await createEnvelopeSet.mutateAsync({
+          householdId,
+          name: 'Monthly Budget',
+        });
+        done.envelopeSetId = set.id;
+      }
+      const envelopeIds = done.envelopeIds ?? [];
+      done.envelopeIds = envelopeIds;
+      // Resume after any envelopes created by a failed attempt.
+      for (let index = envelopeIds.length; index < envelopes.length; index++) {
+        const record = await createEnvelope.mutateAsync({
+          envelopeSetId: done.envelopeSetId,
+          name: envelopes[index].name,
+          initialAmountInPaise: toPaise(envelopes[index].targetAmount) || 0,
+        });
+        envelopeIds.push(record.id);
+      }
+
+      if (!done.allocated && done.envelopeIds.length > 0) {
+        await fillAllocations.mutateAsync({
+          householdId,
+          envelopeIds: done.envelopeIds,
+          month,
+          year,
+          mode: 'set',
+        });
+      }
+      done.allocated = true;
 
       setOnboardingCompleted(true);
 
       toast.add({
-        title: 'Setup Complete!',
-        description:
-          'Your account and envelopes are ready. Welcome to BudgetCap!',
+        title: 'Setup complete',
+        description: 'Your account and envelopes are ready.',
       });
 
       router.push('/dashboard');
       router.refresh();
     } catch (err) {
-      console.error('Onboarding submission failed:', err);
       toast.add({
         title: 'Setup could not be saved',
         description:
           err instanceof Error
-            ? err.message
+            ? `${err.message} Your progress is kept; try again.`
             : 'The budget server rejected the setup. Please try again.',
       });
-    } finally {
       setIsSubmitting(false);
     }
   }
@@ -281,7 +350,10 @@ export function OnboardingWizard() {
                   <Input
                     id="householdName"
                     value={householdName}
-                    onChange={(e) => setHouseholdName(e.target.value)}
+                    onChange={(e) => {
+                      householdNameEdited.current = true;
+                      setHouseholdName(e.target.value);
+                    }}
                     placeholder="Sharma Family…"
                     autoComplete="organization"
                   />
@@ -321,7 +393,7 @@ export function OnboardingWizard() {
               </CardHeader>
               <CardContent className="space-y-5 pb-4">
                 <div className="space-y-2">
-                  <Label htmlFor="accountName">Account Name</Label>
+                  <Label htmlFor="accountName">Account name</Label>
                   <Input
                     id="accountName"
                     value={accountName}
@@ -330,8 +402,10 @@ export function OnboardingWizard() {
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <Label>Account Type</Label>
+                <fieldset className="space-y-2">
+                  <legend className="mb-2 text-sm leading-none font-medium">
+                    Account type
+                  </legend>
                   <div className="grid grid-cols-3 gap-2">
                     {[
                       {
@@ -363,7 +437,7 @@ export function OnboardingWizard() {
                           )
                         }
                         className={cn(
-                          'flex flex-col items-center justify-center p-3 rounded-lg border text-center transition-all',
+                          'flex flex-col items-center justify-center rounded-lg border p-3 text-center transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
                           accountType === item.type
                             ? 'border-primary bg-primary/10 text-accent-foreground ring-1 ring-primary'
                             : 'border-border bg-card hover:bg-muted/50 text-foreground',
@@ -379,12 +453,10 @@ export function OnboardingWizard() {
                       </button>
                     ))}
                   </div>
-                </div>
+                </fieldset>
 
                 <div className="space-y-2">
-                  <Label htmlFor="openingBalance">
-                    Current Available Balance
-                  </Label>
+                  <Label htmlFor="openingBalance">Current balance</Label>
                   <div className="relative">
                     <span className="absolute left-3 top-2.5 text-muted-foreground text-sm font-semibold">
                       ₹
@@ -398,8 +470,8 @@ export function OnboardingWizard() {
                     />
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    This initial balance will be available to fill your
-                    envelopes in Step 3.
+                    Recorded as starting income, so you can budget it into
+                    envelopes in the next step.
                   </p>
                 </div>
               </CardContent>
@@ -458,9 +530,9 @@ export function OnboardingWizard() {
                         </span>
                         <NumberInput
                           aria-label={`${env.name} target amount`}
-                          value={env.targetAmount || ''}
+                          value={env.targetAmount}
                           onChange={(e) =>
-                            handleUpdateAmount(env.id, Number(e.target.value))
+                            handleUpdateAmount(env.id, e.target.value)
                           }
                           className="h-8 pl-6 text-sm text-right font-medium"
                         />
@@ -518,10 +590,10 @@ export function OnboardingWizard() {
                 {/* Budget meter */}
                 <div className="p-3 rounded-lg bg-muted/50 flex items-center justify-between text-sm">
                   <span className="font-medium text-muted-foreground">
-                    Total Budgeted:
+                    Total budgeted
                   </span>
-                  <span className="font-bold text-foreground">
-                    ₹{totalBudgeted.toLocaleString()}
+                  <span className="font-bold tabular-nums text-foreground">
+                    {formatCurrency(toPaise(totalBudgeted))}
                   </span>
                 </div>
               </CardContent>
@@ -534,7 +606,7 @@ export function OnboardingWizard() {
                   disabled={envelopes.length === 0}
                   className="gap-2"
                 >
-                  Review Allocation <ArrowRight className="size-4" />
+                  Review allocation <ArrowRight className="size-4" />
                 </Button>
               </CardFooter>
             </motion.div>
@@ -561,22 +633,22 @@ export function OnboardingWizard() {
                 <div className="grid grid-cols-2 gap-3">
                   <div className="p-3 rounded-lg bg-muted/40">
                     <span className="text-xs text-muted-foreground block">
-                      Primary Account
+                      Primary account
                     </span>
                     <span className="text-sm font-semibold">{accountName}</span>
                     <span className="mt-1 block text-xs font-medium tabular-nums text-muted-foreground">
-                      {formatCurrency(Math.round(numOpeningBalance * 100))}
+                      {formatCurrency(toPaise(numOpeningBalance))}
                     </span>
                   </div>
                   <div className="p-3 rounded-lg bg-muted/40">
                     <span className="text-xs text-muted-foreground block">
-                      Active Envelopes
+                      Envelopes
                     </span>
                     <span className="text-sm font-semibold">
-                      {envelopes.length} Envelopes
+                      {envelopes.length} envelopes
                     </span>
                     <span className="mt-1 block text-xs font-medium tabular-nums text-muted-foreground">
-                      {formatCurrency(Math.round(totalBudgeted * 100))} total
+                      {formatCurrency(toPaise(totalBudgeted))} total
                     </span>
                   </div>
                 </div>
@@ -590,21 +662,19 @@ export function OnboardingWizard() {
                   )}
                 >
                   <div>
-                    <span className="text-xs font-semibold uppercase tracking-wider block">
+                    <span className="block text-sm font-semibold">
                       {unallocatedAmount >= 0
-                        ? 'Unallocated Buffer'
-                        : 'Budget Exceeds Initial Balance'}
+                        ? 'Left to budget'
+                        : 'Over-allocated'}
                     </span>
                     <p className="text-xs opacity-80 mt-0.5">
                       {unallocatedAmount >= 0
-                        ? 'Remaining cash unassigned to envelopes (safe reserve).'
-                        : 'Your monthly budget targets exceed your starting balance.'}
+                        ? 'Starting balance not yet assigned to an envelope.'
+                        : 'Envelope amounts exceed your starting balance.'}
                     </p>
                   </div>
                   <span className="text-lg font-semibold tabular-nums">
-                    {formatCurrency(
-                      Math.round(Math.abs(unallocatedAmount) * 100),
-                    )}
+                    {formatCurrency(toPaise(Math.abs(unallocatedAmount)))}
                   </span>
                 </div>
 
