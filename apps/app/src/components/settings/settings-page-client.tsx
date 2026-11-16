@@ -15,6 +15,7 @@ import { signOut } from 'next-auth/react';
 import { useEffect, useState } from 'react';
 import { syncSessionProfile } from '@/actions/auth';
 import { PageHeader } from '@/components/page-header';
+import { HouseholdSettings } from '@/components/settings/household-settings';
 import { api } from '@/lib/api';
 import {
   clearAuthSession,
@@ -112,7 +113,7 @@ export default function SettingsPageClient() {
     <div className="flex max-w-3xl flex-col gap-6">
       <PageHeader
         title="Settings"
-        description="Your profile and sign-in credentials."
+        description="Your profile, household and sign-in credentials."
       />
 
       <Card>
@@ -152,6 +153,8 @@ export default function SettingsPageClient() {
         </CardContent>
       </Card>
 
+      <HouseholdSettings />
+
       <Card>
         <CardHeader>
           <CardTitle className="text-base font-medium">Password</CardTitle>
@@ -161,6 +164,15 @@ export default function SettingsPageClient() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handlePasswordSave} className="space-y-4">
+            {/* Lets password managers pair the new password with the account. */}
+            <input
+              type="email"
+              name="username"
+              value={email}
+              autoComplete="username"
+              readOnly
+              hidden
+            />
             <div className="grid gap-2">
               <Label htmlFor="current-password">Current password</Label>
               <Input
@@ -181,8 +193,12 @@ export default function SettingsPageClient() {
                 onChange={(e) => setNewPassword(e.target.value)}
                 autoComplete="new-password"
                 minLength={6}
+                maxLength={32}
                 required
               />
+              <p className="text-xs text-muted-foreground">
+                6 to 32 characters.
+              </p>
             </div>
             <Button
               type="submit"
