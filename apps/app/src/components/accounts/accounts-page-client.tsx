@@ -1,32 +1,64 @@
 'use client';
 
 import { Skeleton } from '@budgetcap/ui/components/skeleton';
+import { cn } from '@budgetcap/ui/lib/utils';
 import { useMemo, useState } from 'react';
-import { AccountCard } from '@/components/accounts/account-grid';
+import {
+  AccountCard,
+  AccountCardSkeleton,
+} from '@/components/accounts/account-grid';
 import { AccountSummary } from '@/components/accounts/account-summary';
 import { AddAccount } from '@/components/accounts/add-account';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { PageHeader } from '@/components/page-header';
+import { SummaryCardSkeleton } from '@/components/summary-card';
 import {
   type ServerAccount,
   useServerAccounts,
 } from '@/hooks/use-server-accounts';
+import { useServerTransactions } from '@/hooks/use-server-transactions';
+import { accountTypes } from '@/lib/account-types';
+import { accountActivity, monthEndBalances } from '@/lib/balances';
 
 type Filter = 'ALL' | ServerAccount['type'];
 
 const filters: { value: Filter; label: string }[] = [
   { value: 'ALL', label: 'All' },
-  { value: 'CHECKING', label: 'Checking' },
-  { value: 'SAVINGS', label: 'Savings' },
-  { value: 'CASH', label: 'Cash' },
+  ...accountTypes,
 ];
 
-const summarySkeletons = ['summary-1', 'summary-2', 'summary-3'];
+const cardSkeletons = ['card-1', 'card-2', 'card-3'];
+const filterSkeletons = ['all', 'checking', 'savings', 'cash'];
 
 export function AccountsPageClient() {
   const [filter, setFilter] = useState<Filter>('ALL');
   const { data: accounts, isPending, isError, refetch } = useServerAccounts();
+  const transactionsQuery = useServerTransactions();
+
+  // Balance history and this month's activity per account.
+  const details = useMemo(() => {
+    const transactions = transactionsQuery.data;
+    return new Map(
+      (accounts ?? []).map((account) => [
+        account.id,
+        {
+          balances: monthEndBalances(account, transactions ?? []),
+          activity: transactions
+            ? accountActivity(account, transactions)
+            : undefined,
+        },
+      ]),
+    );
+  }, [accounts, transactionsQuery.data]);
+
+  const monthChangePaise = transactionsQuery.data
+    ? Array.from(details.values()).reduce(
+        (sum, { activity }) =>
+          sum + (activity ? activity.monthInPaise - activity.monthOutPaise : 0),
+        0,
+      )
+    : undefined;
 
   const visible = useMemo(() => {
     if (!accounts) return [];
@@ -44,40 +76,71 @@ export function AccountsPageClient() {
       />
 
       {isPending && (
-        <div className="grid gap-3 sm:grid-cols-3">
-          {summarySkeletons.map((key) => (
-            <Skeleton key={key} className="h-24 rounded-xl" />
-          ))}
-        </div>
+        <>
+          <SummaryCardSkeleton stats={0} legend={3} />
+          <div className="flex gap-1">
+            {filterSkeletons.map((key) => (
+              <Skeleton key={key} className="h-8 w-20 rounded-md" />
+            ))}
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {cardSkeletons.map((key) => (
+              <AccountCardSkeleton key={key} />
+            ))}
+          </div>
+        </>
       )}
 
       {isError && (
         <ErrorState
-          message="Accounts could not be loaded. Check that the API server is running."
+          message="Accounts could not be loaded."
           onRetry={() => refetch()}
         />
       )}
 
       {!isPending && !isError && accounts && (
         <>
-          <AccountSummary accounts={accounts} />
+          {accounts.length > 0 && (
+            <AccountSummary
+              accounts={accounts}
+              monthChangePaise={monthChangePaise}
+              selectedType={filter === 'ALL' ? null : filter}
+              onSelectType={(type) =>
+                setFilter((current) => (current === type ? 'ALL' : type))
+              }
+              onClearType={() => setFilter('ALL')}
+            />
+          )}
 
-          <div className="flex flex-wrap gap-1">
-            {filters.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => setFilter(option.value)}
-                className={
-                  filter === option.value
-                    ? 'rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground'
-                    : 'rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground'
-                }
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+          <fieldset className="flex flex-wrap gap-1">
+            <legend className="sr-only">Filter accounts by type</legend>
+            {filters.map((option) => {
+              const count =
+                option.value === 'ALL'
+                  ? accounts.length
+                  : accounts.filter((account) => account.type === option.value)
+                      .length;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={filter === option.value}
+                  onClick={() => setFilter(option.value)}
+                  className={cn(
+                    'rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                    filter === option.value
+                      ? 'bg-accent text-accent-foreground'
+                      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                  )}
+                >
+                  {option.label}
+                  <span className="ml-1.5 text-xs tabular-nums opacity-60">
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </fieldset>
 
           {visible.length === 0 ? (
             <EmptyState
@@ -96,7 +159,12 @@ export function AccountsPageClient() {
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {visible.map((account) => (
-                <AccountCard key={account.id} account={account} />
+                <AccountCard
+                  key={account.id}
+                  account={account}
+                  balances={details.get(account.id)?.balances ?? []}
+                  activity={details.get(account.id)?.activity}
+                />
               ))}
             </div>
           )}

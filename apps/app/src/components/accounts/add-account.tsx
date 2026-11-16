@@ -22,58 +22,17 @@ import {
 import { toast } from '@budgetcap/ui/components/toast';
 import { PlusIcon } from '@budgetcap/ui/icons';
 import { useState } from 'react';
-import { useCreateServerAccount } from '@/hooks/use-server-accounts';
+import {
+  type ServerAccount,
+  useCreateServerAccount,
+  useUpdateServerAccount,
+} from '@/hooks/use-server-accounts';
+import { accountTypes } from '@/lib/account-types';
+import { toPaise } from '@/lib/currency';
 
-const accountTypes = [
-  { value: 'CHECKING', label: 'Checking' },
-  { value: 'SAVINGS', label: 'Savings' },
-  { value: 'CASH', label: 'Cash' },
-] as const;
-
+/** Header button that opens the add-account dialog. */
 export function AddAccount() {
   const [open, setOpen] = useState(false);
-  const [name, setName] = useState('');
-  const [type, setType] =
-    useState<(typeof accountTypes)[number]['value']>('CHECKING');
-  const [openingBalance, setOpeningBalance] = useState('0');
-  const createAccount = useCreateServerAccount();
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const amount = Number.parseFloat(openingBalance);
-
-    if (!name.trim() || Number.isNaN(amount) || amount < 0) {
-      toast.add({
-        title: 'Check the account details',
-        description: 'Enter a name and a valid opening balance.',
-      });
-      return;
-    }
-
-    createAccount.mutate(
-      {
-        name: name.trim(),
-        type,
-        openingBalanceInPaise: Math.round(amount * 100),
-      },
-      {
-        onSuccess: () => {
-          toast.add({ title: 'Account added' });
-          setName('');
-          setType('CHECKING');
-          setOpeningBalance('0');
-          setOpen(false);
-        },
-        onError: (error) => {
-          toast.add({
-            title: 'Could not add account',
-            description:
-              error instanceof Error ? error.message : 'Please try again.',
-          });
-        },
-      },
-    );
-  }
 
   return (
     <>
@@ -81,78 +40,158 @@ export function AddAccount() {
         <PlusIcon className="size-4" />
         Add account
       </Button>
-
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Add account</DialogTitle>
-            <DialogDescription>
-              Accounts hold the money your household spends from.
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid gap-2">
-              <Label htmlFor="account-name">Name</Label>
-              <Input
-                id="account-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Household checking"
-                autoComplete="off"
-                required
-              />
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="account-type">Type</Label>
-              <Select
-                value={type}
-                items={accountTypes}
-                onValueChange={(value) => {
-                  if (value) {
-                    setType(value as (typeof accountTypes)[number]['value']);
-                  }
-                }}
-              >
-                <SelectTrigger id="account-type" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {accountTypes.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="opening-balance">Opening balance (₹)</Label>
-              <NumberInput
-                id="opening-balance"
-                value={openingBalance}
-                onChange={(e) => setOpeningBalance(e.target.value)}
-                required
-              />
-            </div>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={createAccount.isPending}>
-                {createAccount.isPending ? 'Adding…' : 'Add account'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <AccountDialog open={open} onOpenChange={setOpen} />
     </>
+  );
+}
+
+/**
+ * Adds an account, or edits `account` when one is given. The form starts
+ * fresh each time the dialog opens.
+ */
+export function AccountDialog({
+  account,
+  open,
+  onOpenChange,
+}: {
+  account?: ServerAccount;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{account ? 'Edit account' : 'Add account'}</DialogTitle>
+          <DialogDescription>
+            {account
+              ? 'Changing the opening balance updates the current balance too.'
+              : 'Accounts hold the money your household spends from.'}
+          </DialogDescription>
+        </DialogHeader>
+        {open && (
+          <AccountForm account={account} onDone={() => onOpenChange(false)} />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AccountForm({
+  account,
+  onDone,
+}: {
+  account?: ServerAccount;
+  onDone: () => void;
+}) {
+  const [name, setName] = useState(account?.name ?? '');
+  const [type, setType] = useState<ServerAccount['type']>(
+    account?.type ?? 'CHECKING',
+  );
+  const [openingBalance, setOpeningBalance] = useState(
+    account ? (account.openingBalanceInPaise / 100).toFixed(2) : '0',
+  );
+  const createAccount = useCreateServerAccount();
+  const updateAccount = useUpdateServerAccount();
+  const isPending = createAccount.isPending || updateAccount.isPending;
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const openingBalanceInPaise = toPaise(openingBalance);
+
+    if (
+      !name.trim() ||
+      Number.isNaN(openingBalanceInPaise) ||
+      openingBalanceInPaise < 0
+    ) {
+      toast.add({
+        title: 'Check the account details',
+        description: 'Enter a name and a valid opening balance.',
+      });
+      return;
+    }
+
+    const payload = { name: name.trim(), type, openingBalanceInPaise };
+    const callbacks = {
+      onSuccess: () => {
+        toast.add({ title: account ? 'Account updated' : 'Account added' });
+        onDone();
+      },
+      onError: (error: Error) => {
+        toast.add({
+          title: account ? 'Could not update account' : 'Could not add account',
+          description: error.message || 'Please try again.',
+        });
+      },
+    };
+
+    if (account) {
+      updateAccount.mutate({ id: account.id, ...payload }, callbacks);
+    } else {
+      createAccount.mutate(payload, callbacks);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="grid gap-2">
+        <Label htmlFor="account-name">Name</Label>
+        <Input
+          id="account-name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Household checking"
+          autoComplete="off"
+          required
+        />
+      </div>
+
+      <div className="grid gap-2">
+        <Label htmlFor="account-type">Type</Label>
+        <Select
+          value={type}
+          items={accountTypes}
+          onValueChange={(value) => {
+            if (value) setType(value as ServerAccount['type']);
+          }}
+        >
+          <SelectTrigger id="account-type" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {accountTypes.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="grid gap-2">
+        <Label htmlFor="opening-balance">Opening balance (₹)</Label>
+        <NumberInput
+          id="opening-balance"
+          value={openingBalance}
+          onChange={(e) => setOpeningBalance(e.target.value)}
+          required
+        />
+      </div>
+
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={isPending}>
+          {isPending
+            ? account
+              ? 'Saving…'
+              : 'Adding…'
+            : account
+              ? 'Save changes'
+              : 'Add account'}
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }
