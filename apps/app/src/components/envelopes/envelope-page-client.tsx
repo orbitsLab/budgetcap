@@ -1,14 +1,6 @@
 'use client';
 
-import { Badge } from '@budgetcap/ui/components/badge';
 import { Button } from '@budgetcap/ui/components/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@budgetcap/ui/components/card';
 import {
   Dialog,
   DialogContent,
@@ -27,22 +19,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@budgetcap/ui/components/select';
-import { Skeleton } from '@budgetcap/ui/components/skeleton';
 import { toast } from '@budgetcap/ui/components/toast';
-import {
-  ArchiveIcon,
-  ArchiveRestoreIcon,
-  MailIcon,
-  PencilIcon,
-  PlusIcon,
-  TargetIcon,
-  Trash2Icon,
-} from '@budgetcap/ui/icons';
+import { PlusIcon } from '@budgetcap/ui/icons';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
+import {
+  EnvelopeSetCard,
+  EnvelopeSetCardSkeleton,
+} from '@/components/envelopes/envelope-set-card';
+import { EnvelopesSummary } from '@/components/envelopes/envelopes-summary';
 import { ErrorState } from '@/components/error-state';
 import { PageHeader } from '@/components/page-header';
+import { SummaryCardSkeleton } from '@/components/summary-card';
 import {
   useCreateEnvelope,
   useCreateEnvelopeSet,
@@ -54,86 +43,24 @@ import {
 import {
   type Envelope,
   type EnvelopeSetWithEnvelopes,
+  useServerBudgetSummary,
   useServerEnvelopeSets,
 } from '@/hooks/use-server-budget';
-import { formatCurrency } from '@/lib/currency';
+import { toPaise } from '@/lib/currency';
+import { errorMessage } from '@/lib/errors';
 
 type EnvelopeFormState =
   | { mode: 'create'; envelopeSetId: string }
   | { mode: 'edit'; envelope: Envelope };
 
-function EnvelopeRow({
-  envelope,
-  onEdit,
-  onArchive,
-  onDelete,
-}: {
-  envelope: Envelope;
-  onEdit: (envelope: Envelope) => void;
-  onArchive: (envelope: Envelope) => void;
-  onDelete: (envelope: Envelope) => void;
-}) {
-  return (
-    <li className="flex items-center justify-between gap-3 py-2.5">
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className="truncate text-sm font-medium">{envelope.name}</span>
-        {envelope.isGoal && (
-          <Badge
-            variant="secondary"
-            className="gap-1 bg-primary/10 text-accent-foreground"
-          >
-            <TargetIcon className="size-3" />
-            Goal
-          </Badge>
-        )}
-        {envelope.isArchived && <Badge variant="outline">Archived</Badge>}
-      </div>
-      <div className="flex shrink-0 items-center gap-1">
-        <span className="mr-2 text-xs tabular-nums text-muted-foreground">
-          {formatCurrency(envelope.initialAmountInPaise)}
-        </span>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-8 text-muted-foreground hover:bg-primary/10 hover:text-accent-foreground"
-          aria-label={`Edit ${envelope.name}`}
-          onClick={() => onEdit(envelope)}
-        >
-          <PencilIcon className="size-3.5" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-8 text-muted-foreground hover:bg-primary/10 hover:text-accent-foreground"
-          aria-label={
-            envelope.isArchived
-              ? `Restore ${envelope.name}`
-              : `Archive ${envelope.name}`
-          }
-          onClick={() => onArchive(envelope)}
-        >
-          {envelope.isArchived ? (
-            <ArchiveRestoreIcon className="size-3.5" />
-          ) : (
-            <ArchiveIcon className="size-3.5" />
-          )}
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-          aria-label={`Delete ${envelope.name}`}
-          onClick={() => onDelete(envelope)}
-        >
-          <Trash2Icon className="size-3.5" />
-        </Button>
-      </div>
-    </li>
-  );
-}
-
 export function EnvelopePageClient() {
   const setsQuery = useServerEnvelopeSets();
+  const now = new Date();
+  const summaryQuery = useServerBudgetSummary(
+    now.getMonth() + 1,
+    now.getFullYear(),
+  );
+  const [selectedSetId, setSelectedSetId] = useState<string | null>(null);
   const createSet = useCreateEnvelopeSet();
   const updateSet = useUpdateEnvelopeSet();
   const deleteSet = useDeleteEnvelopeSet();
@@ -155,6 +82,8 @@ export function EnvelopePageClient() {
   );
 
   const sets = setsQuery.data ?? [];
+  // A set picked in the summary legend; ignored once it is gone.
+  const selectedSet = sets.find((set) => set.id === selectedSetId);
 
   function openCreateSet() {
     setEditingSet(null);
@@ -179,8 +108,7 @@ export function EnvelopePageClient() {
         onError: (error) =>
           toast.add({
             title: 'Could not update the envelope',
-            description:
-              error instanceof Error ? error.message : 'Please try again.',
+            description: errorMessage(error),
           }),
       },
     );
@@ -224,8 +152,9 @@ export function EnvelopePageClient() {
         />
       ) : setsQuery.isPending ? (
         <div className="grid gap-4">
-          <Skeleton className="h-48 rounded-xl" />
-          <Skeleton className="h-48 rounded-xl" />
+          <SummaryCardSkeleton stats={3} legend={2} />
+          <EnvelopeSetCardSkeleton rows={4} />
+          <EnvelopeSetCardSkeleton rows={2} />
         </div>
       ) : sets.length === 0 ? (
         <EmptyState
@@ -236,82 +165,35 @@ export function EnvelopePageClient() {
           onAction={openCreateSet}
         />
       ) : (
-        <div className="grid gap-4">
-          {sets.map((set) => (
-            <Card key={set.id}>
-              <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
-                <div className="min-w-0">
-                  <CardTitle className="flex items-center gap-2 text-base font-medium">
-                    <MailIcon className="size-4 shrink-0 text-accent-foreground" />
-                    <span className="truncate">{set.name}</span>
-                  </CardTitle>
-                  <CardDescription>
-                    {
-                      set.envelopes.filter((envelope) => !envelope.isArchived)
-                        .length
-                    }{' '}
-                    active envelopes · starts on day {set.startsOnDay}
-                  </CardDescription>
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-8 text-muted-foreground hover:bg-primary/10 hover:text-accent-foreground"
-                    aria-label={`Add envelope to ${set.name}`}
-                    onClick={() =>
-                      setEnvelopeForm({
-                        mode: 'create',
-                        envelopeSetId: set.id,
-                      })
-                    }
-                  >
-                    <PlusIcon className="size-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-8 text-muted-foreground hover:bg-primary/10 hover:text-accent-foreground"
-                    aria-label={`Edit ${set.name}`}
-                    onClick={() => openEditSet(set)}
-                  >
-                    <PencilIcon className="size-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                    aria-label={`Delete ${set.name}`}
-                    onClick={() => setDeletingSet(set)}
-                  >
-                    <Trash2Icon className="size-4" />
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent>
-                {set.envelopes.length === 0 ? (
-                  <p className="py-4 text-sm text-muted-foreground">
-                    No envelopes in this set yet.
-                  </p>
-                ) : (
-                  <ul className="divide-y">
-                    {set.envelopes.map((envelope) => (
-                      <EnvelopeRow
-                        key={envelope.id}
-                        envelope={envelope}
-                        onEdit={(envelope) =>
-                          setEnvelopeForm({ mode: 'edit', envelope })
-                        }
-                        onArchive={handleArchive}
-                        onDelete={setDeletingEnvelope}
-                      />
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <>
+          <EnvelopesSummary
+            sets={sets}
+            incomePaise={summaryQuery.data?.totalIncomePaise}
+            selectedSetId={selectedSet?.id ?? null}
+            onSelectSet={(id) =>
+              setSelectedSetId((current) => (current === id ? null : id))
+            }
+            onClearSet={() => setSelectedSetId(null)}
+          />
+          <div className="grid gap-4">
+            {(selectedSet ? [selectedSet] : sets).map((set) => (
+              <EnvelopeSetCard
+                key={set.id}
+                set={set}
+                onAddEnvelope={() =>
+                  setEnvelopeForm({ mode: 'create', envelopeSetId: set.id })
+                }
+                onEditSet={() => openEditSet(set)}
+                onDeleteSet={() => setDeletingSet(set)}
+                onEdit={(envelope) =>
+                  setEnvelopeForm({ mode: 'edit', envelope })
+                }
+                onArchive={handleArchive}
+                onDelete={setDeletingEnvelope}
+              />
+            ))}
+          </div>
+        </>
       )}
 
       <SetFormDialog
@@ -402,8 +284,7 @@ export function EnvelopePageClient() {
             onError: (error) =>
               toast.add({
                 title: 'Could not create the envelope',
-                description:
-                  error instanceof Error ? error.message : 'Please try again.',
+                description: errorMessage(error),
               }),
           });
         }}
@@ -426,8 +307,7 @@ export function EnvelopePageClient() {
             onError: (error) =>
               toast.add({
                 title: 'Could not delete the set',
-                description:
-                  error instanceof Error ? error.message : 'Please try again.',
+                description: errorMessage(error),
               }),
           });
         }}
@@ -450,8 +330,7 @@ export function EnvelopePageClient() {
             onError: (error) =>
               toast.add({
                 title: 'Could not delete the envelope',
-                description:
-                  error instanceof Error ? error.message : 'Please try again.',
+                description: errorMessage(error),
               }),
           });
         }}
@@ -619,12 +498,12 @@ function EnvelopeForm({
   const [name, setName] = useState(initialName);
   const [setId, setSetId] = useState(initialSetId);
   const [amount, setAmount] = useState(initialAmount);
-  const amountValue = Number.parseFloat(amount);
+  const amountInPaise = toPaise(amount);
   const valid =
     name.trim() !== '' &&
     setId !== '' &&
-    !Number.isNaN(amountValue) &&
-    amountValue >= 0;
+    !Number.isNaN(amountInPaise) &&
+    amountInPaise >= 0;
 
   return (
     <form
@@ -634,7 +513,7 @@ function EnvelopeForm({
         onSubmit({
           name: name.trim(),
           envelopeSetId: setId,
-          initialAmountInPaise: Math.round(amountValue * 100),
+          initialAmountInPaise: amountInPaise,
         });
       }}
       className="space-y-4"
