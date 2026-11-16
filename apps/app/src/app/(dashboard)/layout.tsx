@@ -5,8 +5,15 @@ import {
   SidebarTrigger,
 } from '@budgetcap/ui/components/sidebar';
 import { AppSidebar } from '@/components/app-sidebar';
-import { CommandPalette } from '@/components/command-palette';
+import {
+  CommandPalette,
+  CommandPaletteTrigger,
+} from '@/components/command-palette';
 import { DynamicBreadcrumb } from '@/components/dynamic-breadcrumb';
+import {
+  LogTransactionDialog,
+  LogTransactionTrigger,
+} from '@/components/log-transaction-dialog';
 import { SessionSync } from '@/components/providers/session-sync';
 import { ThemeToggle } from '@/components/theme-toggle';
 
@@ -30,13 +37,13 @@ export default function DashboardLayout({
             <DynamicBreadcrumb />
           </div>
           <div className="ml-auto flex items-center gap-2 pr-4">
-            <kbd className="pointer-events-none hidden h-6 select-none items-center gap-1 rounded border bg-muted px-2 font-mono text-[10px] font-medium text-muted-foreground sm:flex">
-              <span className="text-xs">⌘</span>K
-            </kbd>
+            <LogTransactionTrigger />
+            <CommandPaletteTrigger />
             <ThemeToggle />
           </div>
         </header>
         <CommandPalette />
+        <LogTransactionDialog />
         <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col p-4 md:p-6">
           {children}
         </main>

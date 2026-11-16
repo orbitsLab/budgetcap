@@ -9,21 +9,21 @@ const SESSION_COOKIES = [
 ];
 
 export function middleware(req: NextRequest) {
-  const { pathname } = req.nextUrl;
+  const { pathname, search } = req.nextUrl;
   const isAuthPage =
     pathname.startsWith('/login') || pathname.startsWith('/register');
   const isLoggedIn = SESSION_COOKIES.some((name) => req.cookies.has(name));
 
   // Redirect logged-in users away from auth pages
   if (isLoggedIn && isAuthPage) {
-    return NextResponse.redirect(new URL('/budget', req.nextUrl));
+    return NextResponse.redirect(new URL('/dashboard', req.nextUrl));
   }
 
   // Redirect unauthenticated users from dashboard to login
   if (!isLoggedIn && !isAuthPage) {
     return NextResponse.redirect(
       new URL(
-        `/login?callbackUrl=${encodeURIComponent(pathname)}`,
+        `/login?callbackUrl=${encodeURIComponent(pathname + search)}`,
         req.nextUrl,
       ),
     );

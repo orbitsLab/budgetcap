@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { BudgetPageClient } from '@/components/budget/budget-page-client';
 
 export const metadata: Metadata = {
@@ -7,5 +8,9 @@ export const metadata: Metadata = {
 };
 
 export default function BudgetPage() {
-  return <BudgetPageClient />;
+  return (
+    <Suspense>
+      <BudgetPageClient />
+    </Suspense>
+  );
 }

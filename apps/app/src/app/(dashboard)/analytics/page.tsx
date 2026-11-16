@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { AnalyticsPageClient } from '@/components/analytics/analytics-page-client';
 
 export const metadata: Metadata = {
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function AnalyticsPage() {
-  return <AnalyticsPageClient />;
+  return (
+    <Suspense>
+      <AnalyticsPageClient />
+    </Suspense>
+  );
 }

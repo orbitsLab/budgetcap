@@ -28,6 +28,9 @@ import { useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { useCallback, useEffect, useState } from 'react';
 
+/** Window event that opens the palette from outside the keyboard shortcut. */
+const OPEN_EVENT = 'budgetcap:open-command-palette';
+
 const pages = [
   { label: 'Overview', icon: LayoutDashboardIcon, href: '/dashboard' },
   { label: 'Accounts', icon: WalletIcon, href: '/accounts' },
@@ -56,8 +59,13 @@ export function CommandPalette() {
         setOpen((o) => !o);
       }
     };
+    const openPalette = () => setOpen(true);
     document.addEventListener('keydown', down);
-    return () => document.removeEventListener('keydown', down);
+    window.addEventListener(OPEN_EVENT, openPalette);
+    return () => {
+      document.removeEventListener('keydown', down);
+      window.removeEventListener(OPEN_EVENT, openPalette);
+    };
   }, []);
 
   const run = useCallback((fn: () => void) => {
@@ -83,7 +91,7 @@ export function CommandPalette() {
                 key={page.href}
                 onSelect={() => run(() => router.push(page.href))}
               >
-                <page.icon className="mr-2 size-4" />
+                <page.icon className="size-4" />
                 {page.label}
               </CommandItem>
             ))}
@@ -93,20 +101,43 @@ export function CommandPalette() {
 
           <CommandGroup heading="Theme">
             <CommandItem onSelect={() => run(() => setTheme('light'))}>
-              <SunIcon className="mr-2 size-4" />
+              <SunIcon className="size-4" />
               Light mode
             </CommandItem>
             <CommandItem onSelect={() => run(() => setTheme('dark'))}>
-              <MoonIcon className="mr-2 size-4" />
+              <MoonIcon className="size-4" />
               Dark mode
             </CommandItem>
             <CommandItem onSelect={() => run(() => setTheme('system'))}>
-              <MonitorIcon className="mr-2 size-4" />
+              <MonitorIcon className="size-4" />
               System theme
             </CommandItem>
           </CommandGroup>
         </CommandList>
       </Command>
     </CommandDialog>
+  );
+}
+
+/**
+ * Header button that opens the command palette and shows its shortcut:
+ * ⌘K on Apple platforms, Ctrl K elsewhere.
+ */
+export function CommandPaletteTrigger() {
+  const [modifier, setModifier] = useState('⌘');
+
+  useEffect(() => {
+    if (!/Mac|iPhone|iPad/.test(navigator.platform)) setModifier('Ctrl');
+  }, []);
+
+  return (
+    <button
+      type="button"
+      onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))}
+      aria-label="Open command palette"
+      className="hidden h-6 select-none items-center gap-1 rounded border bg-muted px-2 font-mono text-[10px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:flex"
+    >
+      <span className="text-xs">{modifier}</span>K
+    </button>
   );
 }

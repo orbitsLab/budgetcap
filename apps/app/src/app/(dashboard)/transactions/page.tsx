@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { TransactionsPageClient } from '@/components/transactions/transactions-page-client';
 
 export const metadata: Metadata = {
@@ -7,5 +8,9 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <TransactionsPageClient />;
+  return (
+    <Suspense>
+      <TransactionsPageClient />
+    </Suspense>
+  );
 }

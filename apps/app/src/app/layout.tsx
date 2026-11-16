@@ -1,3 +1,4 @@
+import { Toaster } from '@budgetcap/ui/components/toast';
 import { TooltipProvider } from '@budgetcap/ui/components/tooltip';
 import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
@@ -49,7 +50,9 @@ export default function RootLayout({
           storageKey="budgetcap-theme"
         >
           <QueryProvider>
-            <TooltipProvider>{children}</TooltipProvider>
+            <TooltipProvider>
+              <Toaster>{children}</Toaster>
+            </TooltipProvider>
           </QueryProvider>
         </ThemeProvider>
       </body>
