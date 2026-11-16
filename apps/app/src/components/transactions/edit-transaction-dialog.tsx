@@ -1,0 +1,187 @@
+'use client';
+
+import { Button } from '@budgetcap/ui/components/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@budgetcap/ui/components/dialog';
+import { toast } from '@budgetcap/ui/components/toast';
+import { useState } from 'react';
+import { TransactionFormFields } from '@/components/transactions/transaction-form-fields';
+import { useServerAccounts } from '@/hooks/use-server-accounts';
+import { useServerEnvelopeSets } from '@/hooks/use-server-budget';
+import {
+  type ServerTransaction,
+  useUpdateTransaction,
+} from '@/hooks/use-server-transactions';
+import { toNoonIso } from '@/lib/dates';
+import { errorMessage } from '@/lib/errors';
+import {
+  transactionAmountInPaise,
+  transactionRoute,
+  transactionTypeLabel,
+} from '@/lib/transactions';
+
+const NONE = 'none';
+
+/**
+ * Edits a transaction's amount, payee, date and notes, plus its account and
+ * envelope for income and expenses. Transfer endpoints stay as recorded.
+ */
+export function EditTransactionDialog({
+  transaction,
+  onOpenChange,
+}: {
+  transaction: ServerTransaction | null;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Dialog open={transaction !== null} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        {transaction && (
+          <EditTransactionForm
+            key={transaction.id}
+            transaction={transaction}
+            onDone={() => onOpenChange(false)}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function EditTransactionForm({
+  transaction,
+  onDone,
+}: {
+  transaction: ServerTransaction;
+  onDone: () => void;
+}) {
+  const updateTransaction = useUpdateTransaction();
+  const accountsQuery = useServerAccounts();
+  const envelopeSetsQuery = useServerEnvelopeSets();
+  const isTransfer = transaction.type === 'TRANSFER';
+
+  const [amount, setAmount] = useState(
+    (transaction.amountInPaise / 100).toFixed(2),
+  );
+  const [payee, setPayee] = useState(transaction.payee ?? '');
+  const [date, setDate] = useState(transaction.date.slice(0, 10));
+  const [notes, setNotes] = useState(transaction.notes ?? '');
+  const [accountId, setAccountId] = useState(transaction.accountId ?? NONE);
+  const [envelopeId, setEnvelopeId] = useState(transaction.envelopeId ?? NONE);
+
+  const accountItems = [
+    { value: NONE, label: 'No account' },
+    ...(accountsQuery.data ?? []).map((account) => ({
+      value: account.id,
+      label: account.name,
+    })),
+  ];
+  const envelopeItems = [
+    { value: NONE, label: 'Uncategorised' },
+    ...(envelopeSetsQuery.data ?? [])
+      .flatMap((set) => set.envelopes)
+      .filter(
+        (envelope) =>
+          !envelope.isArchived || envelope.id === transaction.envelopeId,
+      )
+      .map((envelope) => ({ value: envelope.id, label: envelope.name })),
+  ];
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const amountInPaise = transactionAmountInPaise(amount);
+    if (!amountInPaise) {
+      toast.add({
+        title: 'Enter a valid amount',
+        description: 'The amount must be greater than zero.',
+      });
+      return;
+    }
+
+    updateTransaction.mutate(
+      {
+        id: transaction.id,
+        type: transaction.type,
+        amountInPaise,
+        date: toNoonIso(date),
+        payee: payee.trim() || null,
+        notes: notes.trim() || null,
+        accountId: isTransfer
+          ? transaction.accountId
+          : accountId === NONE
+            ? null
+            : accountId,
+        toAccountId: transaction.toAccountId,
+        envelopeId: isTransfer
+          ? transaction.envelopeId
+          : envelopeId === NONE
+            ? null
+            : envelopeId,
+        toEnvelopeId: transaction.toEnvelopeId,
+        isRecurring: transaction.isRecurring,
+        recurringDayOfMonth: transaction.recurringDayOfMonth,
+      },
+      {
+        onSuccess: () => {
+          toast.add({ title: 'Transaction updated' });
+          onDone();
+        },
+        onError: (error) => {
+          toast.add({
+            title: 'Could not update the transaction',
+            description: errorMessage(error),
+          });
+        },
+      },
+    );
+  }
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>
+          Edit {transactionTypeLabel[transaction.type].toLowerCase()}
+        </DialogTitle>
+        <DialogDescription>
+          {isTransfer
+            ? `Moves money ${transactionRoute(transaction)}.`
+            : 'Changes apply to balances and the budget straight away.'}
+        </DialogDescription>
+      </DialogHeader>
+
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <TransactionFormFields
+          idPrefix="edit-tx"
+          values={{ amount, payee, accountId, envelopeId, date, notes }}
+          onChange={(patch) => {
+            if (patch.amount !== undefined) setAmount(patch.amount);
+            if (patch.payee !== undefined) setPayee(patch.payee);
+            if (patch.accountId !== undefined) setAccountId(patch.accountId);
+            if (patch.envelopeId !== undefined) setEnvelopeId(patch.envelopeId);
+            if (patch.date !== undefined) setDate(patch.date);
+            if (patch.notes !== undefined) setNotes(patch.notes);
+          }}
+          payeeLabel={transaction.type === 'INCOME' ? 'Income source' : 'Payee'}
+          accountItems={accountItems}
+          envelopeItems={envelopeItems}
+          showRouting={!isTransfer}
+        />
+
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onDone}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={updateTransaction.isPending}>
+            {updateTransaction.isPending ? 'Saving…' : 'Save changes'}
+          </Button>
+        </DialogFooter>
+      </form>
+    </>
+  );
+}
