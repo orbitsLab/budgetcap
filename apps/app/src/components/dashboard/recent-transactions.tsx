@@ -1,87 +1,82 @@
 'use client';
 
 import { Button } from '@budgetcap/ui/components/button';
+import { Card, CardContent } from '@budgetcap/ui/components/card';
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@budgetcap/ui/components/card';
-import { Skeleton } from '@budgetcap/ui/components/skeleton';
-import { ChevronRightIcon } from '@budgetcap/ui/icons';
+  ArrowDownLeftIcon,
+  ArrowLeftRightIcon,
+  ArrowUpRightIcon,
+  RepeatIcon,
+} from '@budgetcap/ui/icons';
 import { cn } from '@budgetcap/ui/lib/utils';
-import Link from 'next/link';
-import { useServerTransactions } from '@/hooks/use-server-transactions';
-import { formatCurrency } from '@/lib/currency';
+import { OverviewCardHeader } from '@/components/dashboard/overview-card-header';
+import { ErrorState } from '@/components/error-state';
+import { ListSkeleton } from '@/components/list-skeleton';
+import { openLogTransaction } from '@/components/log-transaction-dialog';
+import {
+  type ServerTransaction,
+  useServerTransactions,
+} from '@/hooks/use-server-transactions';
+import {
+  formatTransactionDate,
+  isRecurringTransaction,
+  signedAmount,
+  transactionNotes,
+  transactionRoute,
+  transactionTitle,
+  transactionTypeLabel,
+} from '@/lib/transactions';
 
-const typeLabel = {
-  INCOME: 'Income',
-  EXPENSE: 'Expense',
-  TRANSFER: 'Transfer',
+/** Icon and tile colour for each transaction type. */
+const typeStyle = {
+  INCOME: {
+    icon: ArrowDownLeftIcon,
+    className: 'bg-primary/10 text-accent-foreground ring-primary/15',
+  },
+  EXPENSE: {
+    icon: ArrowUpRightIcon,
+    className: 'bg-muted/70 text-muted-foreground ring-foreground/5',
+  },
+  TRANSFER: {
+    icon: ArrowLeftRightIcon,
+    className: 'bg-muted/70 text-muted-foreground ring-foreground/5',
+  },
 } as const;
 
+/** The six latest transactions with type, where the money went and date. */
 export function RecentTransactions() {
-  const { data: transactions, isPending } = useServerTransactions({
-    limit: 6,
-  });
+  const {
+    data: transactions,
+    isPending,
+    isError,
+    refetch,
+  } = useServerTransactions({ limit: 6 });
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0">
-        <CardTitle className="text-base font-medium">
-          Recent transactions
-        </CardTitle>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-8 gap-1 text-xs text-accent-foreground hover:bg-primary/10 hover:text-accent-foreground"
-          nativeButton={false}
-          render={<Link href="/transactions" />}
-        >
-          View all
-          <ChevronRightIcon className="size-3" />
-        </Button>
-      </CardHeader>
+      <OverviewCardHeader
+        title="Recent transactions"
+        description={
+          transactions && transactions.length > 0
+            ? 'Latest money in and out'
+            : undefined
+        }
+        href="/transactions"
+        linkLabel="View all"
+      />
       <CardContent>
-        {isPending ? (
-          <Skeleton className="h-52 w-full" />
+        {isError ? (
+          <ErrorState
+            message="Recent transactions could not be loaded."
+            onRetry={() => refetch()}
+          />
+        ) : isPending ? (
+          <ListSkeleton rows={6} icon />
         ) : transactions && transactions.length > 0 ? (
-          <ul className="divide-y">
-            {transactions.map((transaction) => {
-              const label =
-                transaction.payee ??
-                transaction.envelope?.name ??
-                typeLabel[transaction.type];
-
-              return (
-                <li
-                  key={transaction.id}
-                  className="flex items-center justify-between gap-4 py-2.5"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{label}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {typeLabel[transaction.type]} ·{' '}
-                      {new Date(transaction.date).toLocaleDateString('en-IN', {
-                        day: 'numeric',
-                        month: 'short',
-                      })}
-                    </p>
-                  </div>
-                  <span
-                    className={cn(
-                      'shrink-0 text-sm font-medium tabular-nums',
-                      transaction.type === 'INCOME' && 'text-accent-foreground',
-                      transaction.type === 'EXPENSE' && 'text-destructive',
-                    )}
-                  >
-                    {transaction.type === 'INCOME' ? '+' : ''}
-                    {transaction.type === 'EXPENSE' ? '−' : ''}
-                    {formatCurrency(transaction.amountInPaise)}
-                  </span>
-                </li>
-              );
-            })}
+          <ul className="divide-y divide-border/60">
+            {transactions.map((transaction) => (
+              <TransactionRow key={transaction.id} transaction={transaction} />
+            ))}
           </ul>
         ) : (
           <div className="py-8 text-center">
@@ -92,8 +87,7 @@ export function RecentTransactions() {
               size="sm"
               variant="outline"
               className="mt-3 text-accent-foreground hover:bg-primary/10 hover:text-accent-foreground"
-              nativeButton={false}
-              render={<Link href="/transfers" />}
+              onClick={() => openLogTransaction()}
             >
               Log a transaction
             </Button>
@@ -101,5 +95,59 @@ export function RecentTransactions() {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** One transaction: type tile, title, envelope or route, date and amount. */
+function TransactionRow({ transaction }: { transaction: ServerTransaction }) {
+  const style = typeStyle[transaction.type];
+  const TypeIcon = style.icon;
+  const detail =
+    transaction.type === 'TRANSFER'
+      ? transactionRoute(transaction)
+      : (transaction.envelope?.name ??
+        transaction.account?.name ??
+        transactionNotes(transaction));
+
+  return (
+    <li className="flex items-center gap-3 py-2.5">
+      <span
+        className={cn(
+          'flex size-8 shrink-0 items-center justify-center rounded-lg ring-1',
+          style.className,
+        )}
+      >
+        <TypeIcon className="size-3.5" aria-hidden="true" />
+        <span className="sr-only">
+          {transactionTypeLabel[transaction.type]}
+        </span>
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate text-sm font-medium">
+            {transactionTitle(transaction)}
+          </span>
+          {isRecurringTransaction(transaction) && (
+            <RepeatIcon
+              className="size-3 shrink-0 text-muted-foreground"
+              aria-label="Recurring"
+            />
+          )}
+        </p>
+        <p className="truncate text-xs text-muted-foreground">
+          {detail ? `${detail} · ` : ''}
+          {formatTransactionDate(transaction.date)}
+        </p>
+      </div>
+      <span
+        className={cn(
+          'shrink-0 text-sm font-medium tabular-nums',
+          transaction.type === 'INCOME' && 'text-accent-foreground',
+          transaction.type === 'EXPENSE' && 'text-destructive',
+        )}
+      >
+        {signedAmount(transaction)}
+      </span>
+    </li>
   );
 }

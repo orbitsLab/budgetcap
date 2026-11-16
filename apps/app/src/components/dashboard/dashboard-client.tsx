@@ -5,8 +5,10 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@budgetcap/ui/components/dropdown-menu';
+import { Skeleton } from '@budgetcap/ui/components/skeleton';
 import {
   ArrowLeftRightIcon,
   CirclePlusIcon,
@@ -14,19 +16,38 @@ import {
   TargetIcon,
   WalletIcon,
 } from '@budgetcap/ui/icons';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { useState } from 'react';
 import { AccountsOverview } from '@/components/dashboard/accounts-overview';
 import { BudgetProgress } from '@/components/dashboard/budget-progress';
-import { CashFlowChart } from '@/components/dashboard/cash-flow-chart';
+import {
+  type OverviewFocus,
+  OverviewSummary,
+} from '@/components/dashboard/overview-summary';
 import { RecentTransactions } from '@/components/dashboard/recent-transactions';
-import { SummaryCards } from '@/components/dashboard/summary-cards';
 import { ErrorState } from '@/components/error-state';
+import { openLogTransaction } from '@/components/log-transaction-dialog';
 import { PageHeader } from '@/components/page-header';
 import { useServerAccounts } from '@/hooks/use-server-accounts';
 import {
   useServerBudget,
   useServerBudgetSummary,
 } from '@/hooks/use-server-budget';
+
+// Recharts is heavy; load the chart after the rest of the overview.
+const CashFlowChart = dynamic(
+  () =>
+    import('@/components/dashboard/cash-flow-chart').then(
+      (module) => module.CashFlowChart,
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <Skeleton className="h-full min-h-[334px] w-full rounded-xl" />
+    ),
+  },
+);
 
 export function DashboardClient() {
   const now = new Date();
@@ -36,6 +57,7 @@ export function DashboardClient() {
   const summary = useServerBudgetSummary(month, year);
   const budget = useServerBudget(month, year);
   const accounts = useServerAccounts();
+  const [focus, setFocus] = useState<OverviewFocus | null>(null);
 
   const monthLabel = now.toLocaleDateString('en-IN', {
     month: 'long',
@@ -54,9 +76,10 @@ export function DashboardClient() {
               Quick Create
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-52">
-              <DropdownMenuItem render={<Link href="/transfers" />}>
+              <DropdownMenuItem onClick={() => openLogTransaction()}>
                 <ArrowLeftRightIcon />
                 Log transaction
+                <DropdownMenuShortcut>N</DropdownMenuShortcut>
               </DropdownMenuItem>
               <DropdownMenuItem render={<Link href="/accounts" />}>
                 <WalletIcon />
@@ -75,14 +98,25 @@ export function DashboardClient() {
         }
       />
 
-      {summary.isError && (
+      {summary.isError || budget.isError ? (
         <ErrorState
           message="The household summary could not be loaded."
-          onRetry={() => summary.refetch()}
+          onRetry={() => {
+            summary.refetch();
+            budget.refetch();
+          }}
+        />
+      ) : (
+        <OverviewSummary
+          summary={summary.data}
+          sets={budget.data}
+          focus={focus}
+          onFocus={(next) =>
+            setFocus((current) => (current === next ? null : next))
+          }
+          onClearFocus={() => setFocus(null)}
         />
       )}
-
-      <SummaryCards summary={summary.data} isPending={summary.isPending} />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="min-w-0 lg:col-span-2">
@@ -91,11 +125,19 @@ export function DashboardClient() {
         <AccountsOverview
           accounts={accounts.data}
           isPending={accounts.isPending}
+          isError={accounts.isError}
+          onRetry={() => accounts.refetch()}
         />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <BudgetProgress sets={budget.data} isPending={budget.isPending} />
+        <BudgetProgress
+          sets={budget.data}
+          focus={focus}
+          isPending={budget.isPending}
+          isError={budget.isError}
+          onRetry={() => budget.refetch()}
+        />
         <RecentTransactions />
       </div>
     </div>

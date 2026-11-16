@@ -7,12 +7,7 @@ import {
   XAxis,
   YAxis,
 } from '@budgetcap/ui/chart';
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@budgetcap/ui/components/card';
+import { Card, CardContent } from '@budgetcap/ui/components/card';
 import {
   type ChartConfig,
   ChartContainer,
@@ -20,7 +15,10 @@ import {
   ChartTooltipContent,
 } from '@budgetcap/ui/components/chart';
 import { Skeleton } from '@budgetcap/ui/components/skeleton';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useMemo } from 'react';
+import { OverviewCardHeader } from '@/components/dashboard/overview-card-header';
 import { useServerReports } from '@/hooks/use-server-reports';
 import { buildMonthlyCashFlow } from '@/lib/analytics';
 import { formatCompactCurrency, formatCurrency } from '@/lib/currency';
@@ -31,9 +29,11 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 /**
- * Monthly income and spending for the six months ending now.
+ * Monthly income and spending for the six months ending now. Clicking a
+ * month opens it in Analytics.
  */
 export function CashFlowChart() {
+  const router = useRouter();
   const { data: reports, isPending } = useServerReports();
 
   const data = useMemo(
@@ -44,10 +44,23 @@ export function CashFlowChart() {
   const hasData = data.some((month) => month.income > 0 || month.spending > 0);
 
   return (
-    <Card className="min-w-0">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0">
-        <CardTitle className="text-base font-medium">Cash flow</CardTitle>
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+    <Card className="h-full min-w-0">
+      <OverviewCardHeader
+        title="Cash flow"
+        description={
+          <>
+            Pick a month to open it in{' '}
+            <Link
+              href="/analytics"
+              className="text-accent-foreground underline-offset-4 hover:underline"
+            >
+              Analytics
+            </Link>
+            .
+          </>
+        }
+      >
+        <div className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <span className="size-2 rounded-[2px] bg-primary" />
             Income
@@ -57,16 +70,26 @@ export function CashFlowChart() {
             Spending
           </span>
         </div>
-      </CardHeader>
-      <CardContent>
+      </OverviewCardHeader>
+      <CardContent className="flex flex-1 flex-col">
         {isPending ? (
           <Skeleton className="h-[220px] w-full" />
         ) : hasData ? (
           <ChartContainer
             config={chartConfig}
-            className="h-[220px] w-full min-w-0"
+            className="aspect-auto min-h-[220px] w-full min-w-0 flex-1"
           >
-            <BarChart data={data} margin={{ top: 4, right: 4, left: -12 }}>
+            <BarChart
+              data={data}
+              margin={{ top: 4, right: 4, left: -12 }}
+              className="cursor-pointer"
+              onClick={(state) => {
+                // The index is only set while a month is hovered or focused.
+                if (state.activeTooltipIndex == null) return;
+                const month = data[Number(state.activeTooltipIndex)];
+                if (month) router.push(`/analytics?month=${month.key}`);
+              }}
+            >
               <CartesianGrid
                 strokeDasharray="3 3"
                 vertical={false}
@@ -130,7 +153,7 @@ export function CashFlowChart() {
             </BarChart>
           </ChartContainer>
         ) : (
-          <p className="flex h-[220px] items-center justify-center text-sm text-muted-foreground">
+          <p className="flex min-h-[220px] flex-1 items-center justify-center text-sm text-muted-foreground">
             Log income and expenses to see cash flow.
           </p>
         )}
