@@ -16,44 +16,27 @@ import { Loader2, UserPlus } from '@budgetcap/ui/icons';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signIn } from 'next-auth/react';
-import { useActionState, useEffect, useTransition } from 'react';
+import { useActionState, useEffect, useState, useTransition } from 'react';
 import { RegisterState, registerUser } from '@/actions/auth';
+import { GoogleIcon } from '@/components/auth/google-icon';
 import { setOnboardingCompleted } from '@/lib/auth-client';
 
 const initialState: RegisterState = {};
 
-function FieldError({ messages }: { messages?: string[] }) {
+function FieldError({ id, messages }: { id: string; messages?: string[] }) {
   if (!messages?.length) return null;
-  return <p className="text-xs text-destructive mt-1">{messages[0]}</p>;
+  return (
+    <p id={id} className="mt-1 text-xs text-destructive">
+      {messages[0]}
+    </p>
+  );
 }
 
-// Simple Google "G" icon SVG
-function GoogleIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 48 48"
-      className="h-5 w-5"
-      aria-hidden="true"
-    >
-      <path
-        fill="#4285F4"
-        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v8.51h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.14z"
-      />
-      <path
-        fill="#34A853"
-        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
-      />
-      <path
-        fill="#EA4335"
-        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.97 6.19C12.43 13.72 17.74 9.5 24 9.5z"
-      />
-    </svg>
-  );
+/** Accessibility props linking an input to its error message. */
+function errorProps(id: string, messages?: string[]) {
+  return messages?.length
+    ? { 'aria-invalid': true, 'aria-describedby': id }
+    : {};
 }
 
 export default function RegisterForm({
@@ -64,13 +47,29 @@ export default function RegisterForm({
   const router = useRouter();
   const [state, action, isPending] = useActionState(registerUser, initialState);
   const [isGooglePending, startGoogleTransition] = useTransition();
+  const [values, setValues] = useState({
+    name: '',
+    email: '',
+    password: '',
+    householdName: '',
+  });
+  const errors = state?.errors;
+
+  // Controlled values survive the form reset React applies after each action.
+  function bind(field: keyof typeof values) {
+    return {
+      value: values[field],
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+        setValues((prev) => ({ ...prev, [field]: e.target.value })),
+    };
+  }
 
   useEffect(() => {
     if (state?.success) {
       setOnboardingCompleted(false);
       toast.add({
-        title: 'Account created! Please sign in.',
-        description: 'You can now log in and complete your setup.',
+        title: 'Account created',
+        description: 'Sign in to finish setting up your household.',
       });
       router.push('/login');
     }
@@ -94,7 +93,7 @@ export default function RegisterForm({
       {googleEnabled && (
         <>
           {/* Google OAuth button */}
-          <div className="px-6 pb-2">
+          <div className="px-4 pb-2">
             <Button
               id="google-signup-btn"
               type="button"
@@ -104,7 +103,7 @@ export default function RegisterForm({
               disabled={isGooglePending || isPending}
             >
               {isGooglePending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="size-4 animate-spin" />
               ) : (
                 <GoogleIcon />
               )}
@@ -113,7 +112,7 @@ export default function RegisterForm({
           </div>
 
           {/* Divider */}
-          <div className="px-6 py-2 flex items-center gap-3">
+          <div className="flex items-center gap-3 px-4 py-2">
             <div className="flex-1 h-px bg-border" />
             <span className="text-xs text-muted-foreground font-medium">
               or sign up with email
@@ -123,7 +122,7 @@ export default function RegisterForm({
         </>
       )}
 
-      <form action={action}>
+      <form action={action} className="flex flex-col gap-4">
         <CardContent className="space-y-4">
           {state?.errors?._form && (
             <div
@@ -135,35 +134,41 @@ export default function RegisterForm({
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="reg-name">Full Name</Label>
+            <Label htmlFor="reg-name">Full name</Label>
             <Input
               id="reg-name"
+              {...bind('name')}
+              {...errorProps('reg-name-error', errors?.name)}
               name="name"
               type="text"
               placeholder="Aarav Sharma"
               autoComplete="name"
               required
             />
-            <FieldError messages={state?.errors?.name} />
+            <FieldError id="reg-name-error" messages={errors?.name} />
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="reg-email">Email</Label>
             <Input
               id="reg-email"
+              {...bind('email')}
+              {...errorProps('reg-email-error', errors?.email)}
               name="email"
               type="email"
               placeholder="you@example.com"
               autoComplete="email"
               required
             />
-            <FieldError messages={state?.errors?.email} />
+            <FieldError id="reg-email-error" messages={errors?.email} />
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="reg-password">Password</Label>
             <Input
               id="reg-password"
+              {...bind('password')}
+              {...errorProps('reg-password-error', errors?.password)}
               name="password"
               type="password"
               placeholder="Min. 6 characters"
@@ -171,19 +176,24 @@ export default function RegisterForm({
               required
               minLength={6}
             />
-            <FieldError messages={state?.errors?.password} />
+            <FieldError id="reg-password-error" messages={errors?.password} />
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="reg-household">Household Name</Label>
+            <Label htmlFor="reg-household">Household name</Label>
             <Input
               id="reg-household"
+              {...bind('householdName')}
+              {...errorProps('reg-household-error', errors?.householdName)}
               name="householdName"
               type="text"
               placeholder="e.g. Sharma Family Budget"
               required
             />
-            <FieldError messages={state?.errors?.householdName} />
+            <FieldError
+              id="reg-household-error"
+              messages={errors?.householdName}
+            />
           </div>
         </CardContent>
 
@@ -196,13 +206,13 @@ export default function RegisterForm({
           >
             {isPending ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="size-4 animate-spin" />
                 Creating account…
               </>
             ) : (
               <>
-                <UserPlus className="mr-2 h-4 w-4" />
-                Create Account
+                <UserPlus className="size-4" />
+                Create account
               </>
             )}
           </Button>

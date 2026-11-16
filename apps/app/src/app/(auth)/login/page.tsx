@@ -8,12 +8,18 @@ export const metadata: Metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; callbackUrl?: string }>;
 }) {
-  const { error } = await searchParams;
+  const { error, callbackUrl } = await searchParams;
   const googleEnabled = Boolean(
     process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET,
   );
 
-  return <LoginForm authError={error} googleEnabled={googleEnabled} />;
+  return (
+    <LoginForm
+      authError={error}
+      callbackUrl={callbackUrl}
+      googleEnabled={googleEnabled}
+    />
+  );
 }
