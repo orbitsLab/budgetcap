@@ -55,14 +55,18 @@ function SelectTrigger({
   );
 }
 
+/**
+ * The select's option list. It opens below the trigger and flips above when
+ * there is no room below, like the other dropdowns.
+ */
 function SelectContent({
   className,
   children,
   side = 'bottom',
   sideOffset = 4,
-  align = 'center',
+  align = 'start',
   alignOffset = 0,
-  alignItemWithTrigger = true,
+  alignItemWithTrigger = false,
   ...props
 }: SelectPrimitive.Popup.Props &
   Pick<
