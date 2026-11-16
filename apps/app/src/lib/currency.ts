@@ -13,12 +13,13 @@ const compactInrFormatter = new Intl.NumberFormat('en-IN', {
 });
 
 /**
- * Format an integer paise amount as Indian rupees.
+ * Format an integer paise amount as Indian rupees, using a true minus sign
+ * for negative amounts.
  */
 export function formatCurrency(
   amountInPaise: number | null | undefined,
 ): string {
-  return inrFormatter.format((amountInPaise ?? 0) / 100);
+  return inrFormatter.format((amountInPaise ?? 0) / 100).replace('-', '\u2212');
 }
 
 /**
@@ -27,5 +28,17 @@ export function formatCurrency(
 export function formatCompactCurrency(
   amountInPaise: number | null | undefined,
 ): string {
-  return compactInrFormatter.format((amountInPaise ?? 0) / 100);
+  return compactInrFormatter
+    .format((amountInPaise ?? 0) / 100)
+    .replace('-', '\u2212');
+}
+
+/**
+ * Convert a rupee amount, typed or numeric, to integer paise. Returns `NaN`
+ * when the input is not a number.
+ */
+export function toPaise(rupees: string | number): number {
+  return Math.round(
+    (typeof rupees === 'number' ? rupees : Number.parseFloat(rupees)) * 100,
+  );
 }

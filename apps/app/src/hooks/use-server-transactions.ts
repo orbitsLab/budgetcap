@@ -33,6 +33,33 @@ export interface ServerTransaction {
   toAccount: RelatedResource | null;
 }
 
+/** Largest page the transactions endpoint accepts. */
+const PAGE_SIZE = 200;
+
+interface TransactionPage {
+  transactions: ServerTransaction[];
+  total: number;
+}
+
+/** Fields accepted when creating or replacing a transaction. */
+export interface TransactionPayload {
+  envelopeId?: string | null;
+  toEnvelopeId?: string | null;
+  accountId?: string | null;
+  toAccountId?: string | null;
+  date: string;
+  type: 'INCOME' | 'EXPENSE' | 'TRANSFER';
+  amountInPaise: number;
+  payee?: string | null;
+  notes?: string | null;
+  isRecurring?: boolean;
+  recurringDayOfMonth?: number | null;
+}
+
+/**
+ * Lists household transactions, newest first. With a `limit` filter it loads
+ * one page of that size; without one it loads every page.
+ */
 export function useServerTransactions(filters?: Record<string, unknown>) {
   const householdId = useActiveHouseholdId();
 
@@ -40,43 +67,53 @@ export function useServerTransactions(filters?: Record<string, unknown>) {
     queryKey: queryKeys.transactions.list(householdId ?? '', filters),
     enabled: !!householdId,
     queryFn: async () => {
-      const queryParams = new URLSearchParams();
-      if (filters) {
-        for (const [key, value] of Object.entries(filters)) {
+      const { limit, ...rest } = filters ?? {};
+      const fetchPage = (pageLimit: number, offset: number) => {
+        const queryParams = new URLSearchParams();
+        for (const [key, value] of Object.entries(rest)) {
           if (value !== undefined && value !== null && value !== 'all') {
             queryParams.append(key, String(value));
           }
         }
+        queryParams.set('limit', String(pageLimit));
+        queryParams.set('offset', String(offset));
+        return api.get<TransactionPage>(
+          `/api/households/${householdId}/transactions?${queryParams.toString()}`,
+        );
+      };
+
+      if (typeof limit === 'number') {
+        return (await fetchPage(limit, 0)).transactions;
       }
-      const queryString = queryParams.toString()
-        ? `?${queryParams.toString()}`
-        : '';
-      const response = await api.get<{ transactions: ServerTransaction[] }>(
-        `/api/households/${householdId}/transactions${queryString}`,
-      );
-      return response.transactions;
+
+      const transactions: ServerTransaction[] = [];
+      let total = Number.POSITIVE_INFINITY;
+      while (transactions.length < total) {
+        const page = await fetchPage(PAGE_SIZE, transactions.length);
+        transactions.push(...page.transactions);
+        total = page.total;
+        if (page.transactions.length === 0) break;
+      }
+      return transactions;
     },
   });
+}
+
+/** Refreshes every query that a transaction change can affect. */
+function invalidateTransactionData(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: queryKeys.transactions.all() });
+  qc.invalidateQueries({ queryKey: queryKeys.budget.all() });
+  qc.invalidateQueries({ queryKey: queryKeys.reports.all() });
+  qc.invalidateQueries({ queryKey: queryKeys.accounts.all() });
 }
 
 export function useCreateTransaction() {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: async (payload: {
-      householdId?: string;
-      envelopeId?: string;
-      toEnvelopeId?: string;
-      accountId?: string;
-      toAccountId?: string;
-      date: string;
-      type: 'INCOME' | 'EXPENSE' | 'TRANSFER';
-      amountInPaise: number;
-      payee?: string;
-      notes?: string;
-      isRecurring?: boolean;
-      recurringDayOfMonth?: number | null;
-    }) => {
+    mutationFn: async (
+      payload: TransactionPayload & { householdId?: string },
+    ) => {
       const { householdId: override, ...body } = payload;
       const householdId = override || getActiveHouseholdId();
       if (!householdId) {
@@ -84,10 +121,26 @@ export function useCreateTransaction() {
       }
       return api.post(`/api/households/${householdId}/transactions`, body);
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.transactions.all() });
-      qc.invalidateQueries({ queryKey: queryKeys.budget.all() });
-      qc.invalidateQueries({ queryKey: queryKeys.reports.all() });
-    },
+    onSuccess: () => invalidateTransactionData(qc),
+  });
+}
+
+/** Replaces a transaction; the API expects every field, not a partial update. */
+export function useUpdateTransaction() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, ...body }: TransactionPayload & { id: string }) =>
+      api.patch(`/api/transactions/${id}`, body),
+    onSuccess: () => invalidateTransactionData(qc),
+  });
+}
+
+export function useDeleteTransaction() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/api/transactions/${id}`),
+    onSuccess: () => invalidateTransactionData(qc),
   });
 }

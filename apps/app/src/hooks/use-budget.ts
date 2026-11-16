@@ -1,16 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { EnvelopeSetWithEnvelopes } from '@/hooks/use-server-budget';
 import { api } from '@/lib/api';
 import { getActiveHouseholdId } from '@/lib/auth-client';
 import { queryKeys } from '@/lib/query-keys';
 
 // ── Types ───────────────────────────────────────────────────────────────────
-
-export interface HouseholdSummary {
-  id: string;
-  name: string;
-  role?: 'OWNER' | 'MEMBER';
-  currency?: string;
-}
 
 export interface EnvelopeWithData {
   id: string;
@@ -19,6 +13,7 @@ export interface EnvelopeWithData {
   position: number;
   allocatedPaise: number;
   spentPaise: number;
+  transferredOutPaise: number;
   incomePaise: number;
   receivedTransferPaise: number;
   rolloverPaise: number;
@@ -47,55 +42,18 @@ export interface DashboardSummary {
   year: number;
 }
 
-// ── Query Hooks ─────────────────────────────────────────────────────────────
-
-/**
- * Fetch all households for the authenticated user
- */
-export function useHouseholds() {
-  return useQuery({
-    queryKey: queryKeys.households.list(),
-    queryFn: () => api.get<HouseholdSummary[]>('/api/households'),
-  });
-}
-
-/**
- * Fetch envelope sets enriched with allocation and spending data for a month
- */
-export function useBudget(
-  householdId: string | undefined,
-  month: number,
-  year: number,
-) {
-  return useQuery({
-    queryKey: queryKeys.budget.byHousehold(householdId ?? '', month, year),
-    queryFn: () =>
-      api.get<EnvelopeSetWithData[]>(
-        `/api/households/${householdId}/budget?month=${month}&year=${year}`,
-      ),
-    enabled: !!householdId,
-  });
-}
-
-/**
- * Fetch dashboard summary (Ready to Budget, Income, Total Allocated) for a month
- */
-export function useBudgetSummary(
-  householdId: string | undefined,
-  month: number,
-  year: number,
-) {
-  return useQuery({
-    queryKey: queryKeys.budget.summary(householdId ?? '', month, year),
-    queryFn: () =>
-      api.get<DashboardSummary>(
-        `/api/households/${householdId}/dashboard-summary?month=${month}&year=${year}`,
-      ),
-    enabled: !!householdId,
-  });
-}
-
 // ── Mutation Hooks ──────────────────────────────────────────────────────────
+
+/**
+ * Refreshes budget and envelope queries, plus the ledger and reports that
+ * show envelope names and allocations.
+ */
+function invalidateEnvelopeData(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: queryKeys.budget.all() });
+  qc.invalidateQueries({ queryKey: queryKeys.envelopeSets.all() });
+  qc.invalidateQueries({ queryKey: queryKeys.transactions.all() });
+  qc.invalidateQueries({ queryKey: queryKeys.reports.all() });
+}
 
 /**
  * Create or replace an envelope allocation for a specific month
@@ -122,6 +80,7 @@ export function useUpdateAllocation() {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.budget.all() });
+      qc.invalidateQueries({ queryKey: queryKeys.reports.all() });
     },
   });
 }
@@ -158,10 +117,7 @@ export function useCreateEnvelope() {
           goalDeadline: goalDeadline ?? null,
         },
       ),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.budget.all() });
-      qc.invalidateQueries({ queryKey: queryKeys.envelopeSets.all() });
-    },
+    onSuccess: () => invalidateEnvelopeData(qc),
   });
 }
 
@@ -185,15 +141,12 @@ export function useUpdateEnvelope() {
       goalAmountInPaise?: number | null;
       goalDeadline?: string | null;
     }) => api.patch(`/api/envelopes/${envelopeId}`, body),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.budget.all() });
-      qc.invalidateQueries({ queryKey: queryKeys.envelopeSets.all() });
-    },
+    onSuccess: () => invalidateEnvelopeData(qc),
   });
 }
 
 /**
- * Archive an envelope on the server
+ * Permanently delete an envelope; its transactions lose their envelope link
  */
 export function useDeleteEnvelope() {
   const qc = useQueryClient();
@@ -201,10 +154,7 @@ export function useDeleteEnvelope() {
   return useMutation({
     mutationFn: (envelopeId: string) =>
       api.delete(`/api/envelopes/${envelopeId}`),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.budget.all() });
-      qc.invalidateQueries({ queryKey: queryKeys.envelopeSets.all() });
-    },
+    onSuccess: () => invalidateEnvelopeData(qc),
   });
 }
 
@@ -231,10 +181,7 @@ export function useCreateEnvelopeSet() {
         { name },
       );
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.budget.all() });
-      qc.invalidateQueries({ queryKey: queryKeys.envelopeSets.all() });
-    },
+    onSuccess: () => invalidateEnvelopeData(qc),
   });
 }
 
@@ -254,10 +201,7 @@ export function useUpdateEnvelopeSet() {
       accountId?: string | null;
       startsOnDay?: number;
     }) => api.patch(`/api/envelope-sets/${envelopeSetId}`, body),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.budget.all() });
-      qc.invalidateQueries({ queryKey: queryKeys.envelopeSets.all() });
-    },
+    onSuccess: () => invalidateEnvelopeData(qc),
   });
 }
 
@@ -270,10 +214,57 @@ export function useDeleteEnvelopeSet() {
   return useMutation({
     mutationFn: (envelopeSetId: string) =>
       api.delete(`/api/envelope-sets/${envelopeSetId}`),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.budget.all() });
-      qc.invalidateQueries({ queryKey: queryKeys.envelopeSets.all() });
+    onSuccess: () => invalidateEnvelopeData(qc),
+  });
+}
+
+/**
+ * Save a new envelope order within a set. The envelope list cache is updated
+ * straight away so the drag result shows without waiting for the server.
+ */
+export function useReorderEnvelopes() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      envelopeSetId,
+      envelopeIds,
+    }: {
+      envelopeSetId: string;
+      envelopeIds: string[];
+    }) =>
+      api.patch(`/api/envelope-sets/${envelopeSetId}/envelopes/reorder`, {
+        items: envelopeIds.map((id, position) => ({ id, position })),
+      }),
+    onMutate: async ({ envelopeSetId, envelopeIds }) => {
+      await qc.cancelQueries({ queryKey: queryKeys.envelopeSets.all() });
+      const previous = qc.getQueriesData<EnvelopeSetWithEnvelopes[]>({
+        queryKey: queryKeys.envelopeSets.all(),
+      });
+      qc.setQueriesData<EnvelopeSetWithEnvelopes[]>(
+        { queryKey: queryKeys.envelopeSets.all() },
+        (sets) =>
+          sets?.map((set) =>
+            set.id === envelopeSetId
+              ? {
+                  ...set,
+                  envelopes: envelopeIds.flatMap(
+                    (id) =>
+                      set.envelopes.find((envelope) => envelope.id === id) ??
+                      [],
+                  ),
+                }
+              : set,
+          ),
+      );
+      return { previous };
     },
+    onError: (_error, _input, context) => {
+      for (const [key, data] of context?.previous ?? []) {
+        qc.setQueryData(key, data);
+      }
+    },
+    onSettled: () => invalidateEnvelopeData(qc),
   });
 }
 
@@ -305,6 +296,7 @@ export function useFillAllAllocations() {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.budget.all() });
+      qc.invalidateQueries({ queryKey: queryKeys.reports.all() });
     },
   });
 }

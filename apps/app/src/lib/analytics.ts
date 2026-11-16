@@ -1,4 +1,7 @@
-import type { ReportTransaction } from '@/hooks/use-server-reports';
+import type {
+  ReportsPayload,
+  ReportTransaction,
+} from '@/hooks/use-server-reports';
 
 export interface MonthlyCashFlow {
   key: string;
@@ -32,19 +35,69 @@ export function buildMonthlyCashFlow(
     const month = byKey.get(transaction.date.slice(0, 7));
     if (!month) continue;
 
-    if (transaction.type === 'INCOME') {
-      month.income += transaction.amountInPaise;
-    } else if (transaction.type === 'EXPENSE') {
-      month.spending += transaction.amountInPaise;
-    }
+    const totals = sumIncomeAndSpending([transaction]);
+    month.income += totals.income;
+    month.spending += totals.spending;
   }
 
   return months;
 }
 
 /**
- * Format a month number and year as the `YYYY-MM` key used by transaction dates.
+ * Total income and expense amounts in paise; transfers count toward neither.
  */
-export function monthKey(year: number, month: number): string {
-  return `${year}-${String(month).padStart(2, '0')}`;
+export function sumIncomeAndSpending(
+  transactions: Pick<ReportTransaction, 'type' | 'amountInPaise'>[],
+): { income: number; spending: number } {
+  let income = 0;
+  let spending = 0;
+  for (const transaction of transactions) {
+    if (transaction.type === 'INCOME') income += transaction.amountInPaise;
+    else if (transaction.type === 'EXPENSE')
+      spending += transaction.amountInPaise;
+  }
+  return { income, spending };
+}
+
+/**
+ * Expense totals in paise per envelope id for one `YYYY-MM` month;
+ * uncategorised expenses are keyed by `null`.
+ */
+export function spendingByEnvelope(
+  transactions: ReportTransaction[],
+  month: string,
+): Map<string | null, number> {
+  const totals = new Map<string | null, number>();
+  for (const transaction of transactions) {
+    if (
+      transaction.type !== 'EXPENSE' ||
+      transaction.date.slice(0, 7) !== month
+    ) {
+      continue;
+    }
+    const key = transaction.envelopeId;
+    totals.set(key, (totals.get(key) ?? 0) + transaction.amountInPaise);
+  }
+  return totals;
+}
+
+/** Envelope names by id across every set in a reports payload. */
+export function envelopeNames(
+  reports: Pick<ReportsPayload, 'envelopeSets'> | null | undefined,
+): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const set of reports?.envelopeSets ?? []) {
+    for (const envelope of set.envelopes) {
+      names.set(envelope.id, envelope.name);
+    }
+  }
+  return names;
+}
+
+/** Display name for an envelope id from {@link envelopeNames}. */
+export function envelopeLabel(
+  names: Map<string, string>,
+  id: string | null,
+): string {
+  return id ? (names.get(id) ?? 'Uncategorised') : 'Uncategorised';
 }

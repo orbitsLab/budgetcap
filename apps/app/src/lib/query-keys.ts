@@ -3,6 +3,8 @@ export const queryKeys = {
     all: () => ['households'] as const,
     list: () => [...queryKeys.households.all(), 'list'] as const,
     detail: (id: string) => [...queryKeys.households.all(), id] as const,
+    members: (id: string) =>
+      [...queryKeys.households.all(), id, 'members'] as const,
   },
   envelopeSets: {
     all: () => ['envelopeSets'] as const,

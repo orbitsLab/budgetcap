@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useActiveHouseholdId } from '@/hooks/use-active-household';
 import { api } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
@@ -67,6 +67,7 @@ export function useServerBudget(
   return useQuery({
     queryKey: queryKeys.budget.byHousehold(householdId ?? '', month, year),
     enabled: !!householdId,
+    placeholderData: keepPreviousData,
     queryFn: () =>
       api.get<EnvelopeSetWithData[]>(
         `/api/households/${householdId}/budget?month=${month}&year=${year}`,
@@ -88,6 +89,7 @@ export function useServerBudgetSummary(
   return useQuery({
     queryKey: queryKeys.budget.summary(householdId ?? '', month, year),
     enabled: !!householdId,
+    placeholderData: keepPreviousData,
     queryFn: () =>
       api.get<DashboardSummary>(
         `/api/households/${householdId}/dashboard-summary?month=${month}&year=${year}`,
