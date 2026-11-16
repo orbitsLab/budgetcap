@@ -7,35 +7,91 @@ import {
   CardTitle,
 } from '@budgetcap/ui/components/card';
 import { Skeleton } from '@budgetcap/ui/components/skeleton';
+import { cn } from '@budgetcap/ui/lib/utils';
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ReportsPayload } from '@/hooks/use-server-reports';
 import { formatCurrency } from '@/lib/currency';
+import {
+  currentMonthKey,
+  formatMonthKey,
+  type MonthKey,
+  todayInputValue,
+  toMonthKey,
+} from '@/lib/dates';
+import { formatTransactionDate } from '@/lib/transactions';
 
-const WEEKS = 53;
-const CELL_SIZE = 10;
+type Range = 'last12' | number;
 
 type HeatmapDay = {
-  date: Date;
   key: string;
+  date: Date;
   amount: number;
+  /** False for padding days outside the range and for days after today. */
+  inRange: boolean;
   label: string;
 };
 
+const dayLabel = new Intl.DateTimeFormat('en-IN', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+
 function dateKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-');
 }
 
+/**
+ * First and last day shown for a range, widened to whole Sunday–Saturday
+ * weeks, plus the days that actually belong to the range.
+ */
+function rangeBounds(range: Range) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const first =
+    range === 'last12'
+      ? new Date(today.getFullYear() - 1, today.getMonth(), today.getDate() + 1)
+      : new Date(range, 0, 1);
+  const last = range === 'last12' ? today : new Date(range, 11, 31);
+  const start = new Date(first);
+  start.setDate(first.getDate() - first.getDay());
+  const end = new Date(last);
+  end.setDate(last.getDate() + (6 - last.getDay()));
+  return { start, end, first: dateKey(first), last: dateKey(last) };
+}
+
+/**
+ * Scrolls a calendar that overflows on narrow screens to its newest weeks.
+ * Keyed by range, so it runs again when the range changes.
+ */
+function scrollToNewest(element: HTMLDivElement | null) {
+  if (element) element.scrollLeft = element.scrollWidth;
+}
+
+/**
+ * GitHub-style calendar of daily spending for the last 12 months or a whole
+ * year. Days with spending open that day's expenses; month labels select the
+ * month for the rest of the page.
+ */
 export function SpendingHeatmap({
   reports,
+  selectedMonth,
+  onSelectMonth,
   isPending,
 }: {
   reports: ReportsPayload | null | undefined;
+  selectedMonth: MonthKey;
+  onSelectMonth: (month: MonthKey) => void;
   isPending: boolean;
 }) {
+  const [range, setRange] = useState<Range>('last12');
   const [hovered, setHovered] = useState<{
     day: HeatmapDay;
     x: number;
@@ -43,72 +99,87 @@ export function SpendingHeatmap({
     below: boolean;
   } | null>(null);
 
-  const { days, max, total } = useMemo(() => {
-    const totals = new Map<string, number>();
+  const totals = useMemo(() => {
+    const byDay = new Map<string, number>();
     for (const transaction of reports?.transactions ?? []) {
       if (transaction.type !== 'EXPENSE') continue;
       const key = transaction.date.slice(0, 10);
-      totals.set(key, (totals.get(key) ?? 0) + transaction.amountInPaise);
+      byDay.set(key, (byDay.get(key) ?? 0) + transaction.amountInPaise);
     }
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const end = new Date(today);
-    end.setDate(today.getDate() + (6 - today.getDay()));
-    const start = new Date(end);
-    start.setDate(end.getDate() - (WEEKS * 7 - 1));
-
-    const values = Array.from({ length: WEEKS * 7 }, (_, index) => {
-      const date = new Date(start);
-      date.setDate(start.getDate() + index);
-      const key = dateKey(date);
-      return {
-        date,
-        key,
-        amount: totals.get(key) ?? 0,
-        label: date.toLocaleDateString('en-IN', {
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-        }),
-      };
-    });
-
-    return {
-      days: values,
-      max: Math.max(...values.map((value) => value.amount), 0),
-      total: values.reduce((sum, value) => sum + value.amount, 0),
-    };
+    return byDay;
   }, [reports]);
 
-  const weeks = useMemo(() => {
+  // Years with spending, plus the current year, newest first.
+  const years = useMemo(() => {
+    const found = new Set([new Date().getFullYear()]);
+    for (const key of totals.keys()) found.add(Number(key.slice(0, 4)));
+    return Array.from(found).sort((a, b) => b - a);
+  }, [totals]);
+
+  const { weeks, max, total, activeDays, busiest } = useMemo(() => {
+    const { start, end, first, last } = rangeBounds(range);
+    const today = todayInputValue();
+    const days: HeatmapDay[] = [];
+    for (
+      const date = new Date(start);
+      date <= end;
+      date.setDate(date.getDate() + 1)
+    ) {
+      const key = dateKey(date);
+      const inRange = key >= first && key <= last && key <= today;
+      days.push({
+        key,
+        date: new Date(date),
+        amount: inRange ? (totals.get(key) ?? 0) : 0,
+        inRange,
+        label: dayLabel.format(date),
+      });
+    }
+
     const chunks: HeatmapDay[][] = [];
     for (let index = 0; index < days.length; index += 7) {
       chunks.push(days.slice(index, index + 7));
     }
-    return chunks;
-  }, [days]);
+    const spent = days.filter((day) => day.amount > 0);
+    const top = spent.reduce<HeatmapDay | null>(
+      (best, day) => (!best || day.amount > best.amount ? day : best),
+      null,
+    );
+    return {
+      weeks: chunks,
+      max: top?.amount ?? 0,
+      total: spent.reduce((sum, day) => sum + day.amount, 0),
+      activeDays: spent.length,
+      busiest: top,
+    };
+  }, [range, totals]);
 
-  const months = useMemo(() => {
-    const labels: { column: number; label: string }[] = [];
-    let previousMonth = -1;
-
+  // A label for each month at the week it starts in, skipping labels that
+  // would sit on top of the next one.
+  const monthLabels = useMemo(() => {
+    const labels: { column: number; key: MonthKey; label: string }[] = [];
     weeks.forEach((week, column) => {
-      const firstDay = week[0];
-      if (!firstDay) return;
-
-      if (firstDay.date.getMonth() !== previousMonth) {
-        labels.push({
-          column,
-          label: firstDay.date.toLocaleDateString('en-IN', {
-            month: 'short',
-          }),
-        });
-        previousMonth = firstDay.date.getMonth();
-      }
+      const firstOfMonth = week.find(
+        (day) => day.inRange && day.date.getDate() === 1,
+      );
+      const opener =
+        firstOfMonth ?? (column === 0 ? week.find((day) => day.inRange) : null);
+      if (!opener) return;
+      labels.push({
+        column,
+        key: toMonthKey(opener.date.getFullYear(), opener.date.getMonth() + 1),
+        label: formatMonthKey(
+          toMonthKey(opener.date.getFullYear(), opener.date.getMonth() + 1),
+          'month',
+        ),
+      });
     });
-
-    return labels;
+    return labels.filter(
+      (label, index) =>
+        (labels[index + 1]?.column ?? Number.POSITIVE_INFINITY) -
+          label.column >=
+        3,
+    );
   }, [weeks]);
 
   function level(amount: number): string {
@@ -133,97 +204,169 @@ export function SpendingHeatmap({
     });
   }
 
+  const rangeLabel = range === 'last12' ? 'the last 12 months' : String(range);
+
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0">
+      <CardHeader>
         <CardTitle className="text-base font-medium">
           Spending activity
         </CardTitle>
-        <span className="text-xs text-muted-foreground">Last 12 months</span>
+        {!isPending && (
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {formatCurrency(total)} spent in {rangeLabel}
+          </p>
+        )}
       </CardHeader>
-      <CardContent>
-        {isPending ? (
-          <Skeleton className="h-32 w-full" />
-        ) : (
-          <div className="space-y-3">
-            <div className="overflow-x-auto pb-1">
+      <CardContent className="flex flex-col gap-4 md:flex-row">
+        <div className="min-w-0 flex-1 space-y-3">
+          {isPending ? (
+            <Skeleton className="h-36 w-full" />
+          ) : (
+            <>
               <div
-                className="grid min-w-max gap-[2px]"
-                style={{
-                  gridTemplateColumns: `28px repeat(${weeks.length}, ${CELL_SIZE}px)`,
-                  gridTemplateRows: `14px repeat(7, ${CELL_SIZE}px)`,
-                }}
-                role="img"
-                aria-label={`Daily spending over the last 12 months, ${formatCurrency(total)} total`}
+                key={range}
+                ref={scrollToNewest}
+                className="overflow-x-auto pb-1"
               >
-                {months.map((month) => (
-                  <span
-                    key={`${month.column}-${month.label}`}
-                    className="whitespace-nowrap text-[10px] leading-none text-muted-foreground"
-                    style={{
-                      gridColumnStart: month.column + 2,
-                      gridRowStart: 1,
-                    }}
-                  >
-                    {month.label}
-                  </span>
-                ))}
-
-                {[
-                  { label: 'Mon', row: 3 },
-                  { label: 'Wed', row: 5 },
-                  { label: 'Fri', row: 7 },
-                ].map((weekday) => (
-                  <span
-                    key={weekday.label}
-                    className="pr-1.5 text-right text-[10px] leading-none text-muted-foreground"
-                    style={{ gridColumn: 1, gridRow: weekday.row }}
-                  >
-                    {weekday.label}
-                  </span>
-                ))}
-
-                {weeks.map((week, column) =>
-                  week.map((day, row) => (
+                <figure
+                  className="m-0 grid min-w-[560px] gap-[3px]"
+                  style={{
+                    gridTemplateColumns: `28px repeat(${weeks.length}, minmax(0, 1fr))`,
+                  }}
+                  aria-label={`Daily spending in ${rangeLabel}, ${formatCurrency(total)} total`}
+                >
+                  {monthLabels.map((month) => (
                     <button
-                      key={day.key}
+                      key={`${month.column}-${month.key}`}
                       type="button"
-                      tabIndex={-1}
-                      aria-label={`${day.label}: ${
-                        day.amount > 0
-                          ? `${formatCurrency(day.amount)} spent`
-                          : 'No spending'
-                      }`}
-                      className={`cursor-default rounded-[2px] border-0 p-0 ${level(
-                        day.amount,
-                      )}`}
+                      onClick={() => onSelectMonth(month.key)}
+                      disabled={month.key > currentMonthKey()}
+                      aria-label={`Show ${formatMonthKey(month.key)}`}
+                      aria-pressed={month.key === selectedMonth}
+                      className={cn(
+                        'mb-1 w-max rounded-sm text-left text-[11px] leading-none text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                        month.key === selectedMonth &&
+                          'font-medium text-foreground',
+                      )}
                       style={{
+                        gridColumnStart: month.column + 2,
+                        gridRowStart: 1,
+                      }}
+                    >
+                      {month.label}
+                    </button>
+                  ))}
+
+                  {[
+                    { label: 'Mon', row: 3 },
+                    { label: 'Wed', row: 5 },
+                    { label: 'Fri', row: 7 },
+                  ].map((weekday) => (
+                    <span
+                      key={weekday.label}
+                      className="self-center pr-1.5 text-right text-[11px] leading-none text-muted-foreground"
+                      style={{ gridColumn: 1, gridRow: weekday.row }}
+                    >
+                      {weekday.label}
+                    </span>
+                  ))}
+
+                  {weeks.map((week, column) =>
+                    week.map((day, row) => {
+                      const style = {
                         gridColumn: column + 2,
                         gridRow: row + 2,
-                      }}
-                      onMouseEnter={(event) =>
-                        showTooltip(day, event.currentTarget)
+                      };
+                      if (!day.inRange) {
+                        return (
+                          <span
+                            key={day.key}
+                            aria-hidden="true"
+                            className="aspect-square"
+                            style={style}
+                          />
+                        );
                       }
-                      onMouseLeave={() => setHovered(null)}
-                      onFocus={(event) => showTooltip(day, event.currentTarget)}
-                      onBlur={() => setHovered(null)}
-                    />
-                  )),
-                )}
+                      const hover = {
+                        onMouseEnter: (event: React.MouseEvent<HTMLElement>) =>
+                          showTooltip(day, event.currentTarget),
+                        onMouseLeave: () => setHovered(null),
+                      };
+                      // Days with spending link to that day's expenses.
+                      return day.amount > 0 ? (
+                        <Link
+                          key={day.key}
+                          href={`/transactions?type=EXPENSE&day=${day.key}`}
+                          aria-label={`${day.label}: ${formatCurrency(day.amount)} spent`}
+                          className={cn(
+                            'aspect-square rounded-[3px] hover:ring-2 hover:ring-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                            level(day.amount),
+                          )}
+                          style={style}
+                          onFocus={(event) =>
+                            showTooltip(day, event.currentTarget)
+                          }
+                          onBlur={() => setHovered(null)}
+                          {...hover}
+                        />
+                      ) : (
+                        <span
+                          key={day.key}
+                          aria-hidden="true"
+                          className="aspect-square rounded-[3px] bg-muted"
+                          style={style}
+                          {...hover}
+                        />
+                      );
+                    }),
+                  )}
+                </figure>
               </div>
-            </div>
 
-            <div className="flex items-center justify-end gap-1.5 text-xs text-muted-foreground">
-              <span>Less</span>
-              <span className="size-2.5 rounded-[2px] bg-muted" />
-              <span className="size-2.5 rounded-[2px] bg-primary/20" />
-              <span className="size-2.5 rounded-[2px] bg-primary/40" />
-              <span className="size-2.5 rounded-[2px] bg-primary/60" />
-              <span className="size-2.5 rounded-[2px] bg-primary" />
-              <span>More</span>
-            </div>
-          </div>
-        )}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span className="tabular-nums">
+                  {activeDays === 0
+                    ? 'No spending recorded.'
+                    : `Spent on ${activeDays} ${activeDays === 1 ? 'day' : 'days'}${
+                        busiest
+                          ? ` · biggest day ${formatTransactionDate(busiest.date)}, ${formatCurrency(busiest.amount)}`
+                          : ''
+                      }`}
+                </span>
+                <span className="flex items-center gap-1.5" aria-hidden="true">
+                  Less
+                  <span className="size-2.5 rounded-[2px] bg-muted" />
+                  <span className="size-2.5 rounded-[2px] bg-primary/20" />
+                  <span className="size-2.5 rounded-[2px] bg-primary/40" />
+                  <span className="size-2.5 rounded-[2px] bg-primary/60" />
+                  <span className="size-2.5 rounded-[2px] bg-primary" />
+                  More
+                </span>
+              </div>
+            </>
+          )}
+        </div>
+
+        <fieldset className="flex shrink-0 gap-1 overflow-x-auto md:w-36 md:flex-col">
+          <legend className="sr-only">Calendar range</legend>
+          {(['last12', ...years] as Range[]).map((option) => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => setRange(option)}
+              aria-pressed={range === option}
+              className={cn(
+                'shrink-0 rounded-md px-3 py-1.5 text-left text-sm whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                range === option
+                  ? 'bg-primary font-medium text-primary-foreground'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+              )}
+            >
+              {option === 'last12' ? 'Last 12 months' : option}
+            </button>
+          ))}
+        </fieldset>
       </CardContent>
 
       {hovered &&
@@ -232,7 +375,7 @@ export function SpendingHeatmap({
             className="pointer-events-none fixed z-50 min-w-36 rounded-md bg-foreground px-2.5 py-1.5 text-xs text-background shadow-md"
             style={{
               left: hovered.x,
-              top: hovered.below ? hovered.y + CELL_SIZE + 8 : hovered.y - 8,
+              top: hovered.below ? hovered.y + 20 : hovered.y - 8,
               transform: hovered.below
                 ? 'translate(-50%, 0)'
                 : 'translate(-50%, -100%)',
