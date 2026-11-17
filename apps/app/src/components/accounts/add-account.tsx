@@ -99,11 +99,7 @@ function AccountForm({
     e.preventDefault();
     const openingBalanceInPaise = toPaise(openingBalance);
 
-    if (
-      !name.trim() ||
-      Number.isNaN(openingBalanceInPaise) ||
-      openingBalanceInPaise < 0
-    ) {
+    if (!name.trim() || Number.isNaN(openingBalanceInPaise)) {
       toast.add({
         title: 'Check the account details',
         description: 'Enter a name and a valid opening balance.',
@@ -174,8 +170,16 @@ function AccountForm({
           id="opening-balance"
           value={openingBalance}
           onChange={(e) => setOpeningBalance(e.target.value)}
+          allowNegative
+          aria-describedby="opening-balance-hint"
           required
         />
+        <p id="opening-balance-hint" className="text-xs text-muted-foreground">
+          What the account held when you added it. Use a minus sign if it is
+          overdrawn.{' '}
+          {!account &&
+            'You can budget it into envelopes this month; it is not counted as income.'}
+        </p>
       </div>
 
       <DialogFooter>

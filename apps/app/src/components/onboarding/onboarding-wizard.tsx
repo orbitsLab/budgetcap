@@ -40,17 +40,14 @@ import {
   useCreateServerAccount,
   useServerAccounts,
 } from '@/hooks/use-server-accounts';
-import { useCreateTransaction } from '@/hooks/use-server-transactions';
 import { api } from '@/lib/api';
 import { getStoredUser, setOnboardingCompleted } from '@/lib/auth-client';
 import { formatCurrency, toPaise } from '@/lib/currency';
-import { todayInputValue, toNoonIso } from '@/lib/dates';
 
 /** Server records created so far, so a retry after a failure skips them. */
 interface CreatedRecords {
   householdRenamed?: boolean;
   accountId?: string;
-  startingBalanceRecorded?: boolean;
   envelopeSetId?: string;
   envelopeIds?: string[];
   allocated?: boolean;
@@ -104,7 +101,6 @@ export function OnboardingWizard() {
   const accountsQuery = useServerAccounts();
   const householdQuery = useHousehold();
   const createAccount = useCreateServerAccount();
-  const createTransaction = useCreateTransaction();
   const createEnvelopeSet = useCreateEnvelopeSet();
   const createEnvelope = useCreateEnvelope();
   const fillAllocations = useFillAllAllocations();
@@ -122,7 +118,7 @@ export function OnboardingWizard() {
   const [accountType, setAccountType] = useState<
     'CHECKING' | 'SAVINGS' | 'CASH'
   >('CHECKING');
-  const [openingBalance, setOpeningBalance] = useState('35000');
+  const [openingBalance, setOpeningBalance] = useState('');
 
   // Step 3: Envelopes
   const [envelopes, setEnvelopes] = useState<PresetEnvelope[]>(defaultPresets);
@@ -158,8 +154,16 @@ export function OnboardingWizard() {
   const numOpeningBalance = Number(openingBalance) || 0;
   const unallocatedAmount = numOpeningBalance - totalBudgeted;
 
+  const newNameTaken = envelopes.some(
+    (env) =>
+      env.name.trim().toLowerCase() === newEnvelopeName.trim().toLowerCase(),
+  );
+  const hasDuplicateNames =
+    new Set(envelopes.map((env) => env.name.trim().toLowerCase())).size <
+    envelopes.length;
+
   function handleAddEnvelope() {
-    if (!newEnvelopeName.trim()) return;
+    if (!newEnvelopeName.trim() || newNameTaken) return;
     setEnvelopes((prev) => [
       ...prev,
       {
@@ -207,26 +211,15 @@ export function OnboardingWizard() {
         done.householdRenamed = true;
       }
 
-      // The starting balance is recorded as income so it can be budgeted this month.
+      // The opening balance can be budgeted in the month the account is added.
       if (!done.accountId) {
         const account = await createAccount.mutateAsync({
           name: accountName.trim(),
           type: accountType,
-          openingBalanceInPaise: 0,
+          openingBalanceInPaise: toPaise(numOpeningBalance),
         });
         done.accountId = account.id;
       }
-      const startingBalance = toPaise(numOpeningBalance);
-      if (!done.startingBalanceRecorded && startingBalance > 0) {
-        await createTransaction.mutateAsync({
-          type: 'INCOME',
-          amountInPaise: startingBalance,
-          payee: 'Starting balance',
-          accountId: done.accountId,
-          date: toNoonIso(todayInputValue()),
-        });
-      }
-      done.startingBalanceRecorded = true;
 
       if (!done.envelopeSetId) {
         const set = await createEnvelopeSet.mutateAsync({
@@ -470,8 +463,8 @@ export function OnboardingWizard() {
                     />
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Recorded as starting income, so you can budget it into
-                    envelopes in the next step.
+                    What the account holds today. You can budget it into
+                    envelopes this month; it is not counted as income.
                   </p>
                 </div>
               </CardContent>
@@ -481,7 +474,7 @@ export function OnboardingWizard() {
                 </Button>
                 <Button
                   onClick={() => setStep(3)}
-                  disabled={!accountName.trim() || !openingBalance}
+                  disabled={!accountName.trim() || !openingBalance.trim()}
                   className="gap-2"
                 >
                   Continue <ArrowRight className="size-4" />
@@ -580,22 +573,26 @@ export function OnboardingWizard() {
                       variant="secondary"
                       size="sm"
                       onClick={handleAddEnvelope}
+                      disabled={!newEnvelopeName.trim() || newNameTaken}
                       className="h-9 gap-1"
                     >
                       <Plus className="size-3.5" /> Add
                     </Button>
                   </div>
+                  {newNameTaken && (
+                    <p
+                      className="mt-1.5 text-xs text-destructive"
+                      aria-live="polite"
+                    >
+                      An envelope with this name is already in the list.
+                    </p>
+                  )}
                 </div>
 
-                {/* Budget meter */}
-                <div className="p-3 rounded-lg bg-muted/50 flex items-center justify-between text-sm">
-                  <span className="font-medium text-muted-foreground">
-                    Total budgeted
-                  </span>
-                  <span className="font-bold tabular-nums text-foreground">
-                    {formatCurrency(toPaise(totalBudgeted))}
-                  </span>
-                </div>
+                <BudgetMeter
+                  budgeted={totalBudgeted}
+                  balance={numOpeningBalance}
+                />
               </CardContent>
               <CardFooter className="flex justify-between pt-4">
                 <Button variant="outline" onClick={() => setStep(2)}>
@@ -603,7 +600,7 @@ export function OnboardingWizard() {
                 </Button>
                 <Button
                   onClick={() => setStep(4)}
-                  disabled={envelopes.length === 0}
+                  disabled={envelopes.length === 0 || hasDuplicateNames}
                   className="gap-2"
                 >
                   Review allocation <ArrowRight className="size-4" />
@@ -717,6 +714,50 @@ export function OnboardingWizard() {
           )}
         </AnimatePresence>
       </Card>
+    </div>
+  );
+}
+
+/**
+ * Total budgeted against the starting balance, in rupees. Turns red with a
+ * hint when the envelopes add up to more than the balance.
+ */
+function BudgetMeter({
+  budgeted,
+  balance,
+}: {
+  budgeted: number;
+  balance: number;
+}) {
+  const over = budgeted - balance;
+
+  return (
+    <div
+      className={cn(
+        'space-y-1 rounded-lg p-3 text-sm',
+        over > 0 ? 'bg-destructive/10 text-destructive' : 'bg-muted/50',
+      )}
+    >
+      <div className="flex items-center justify-between">
+        <span
+          className={cn('font-medium', over <= 0 && 'text-muted-foreground')}
+        >
+          Total budgeted
+        </span>
+        <span className="font-bold tabular-nums">
+          {formatCurrency(toPaise(budgeted))}
+          <span className="font-normal opacity-80">
+            {' '}
+            of {formatCurrency(toPaise(balance))}
+          </span>
+        </span>
+      </div>
+      {over > 0 && (
+        <p className="text-xs" aria-live="polite">
+          {formatCurrency(toPaise(over))} more than your starting balance. Lower
+          some amounts, or budget the rest when income arrives.
+        </p>
+      )}
     </div>
   );
 }

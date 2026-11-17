@@ -17,6 +17,7 @@ import {
 import type { DashboardSummary, EnvelopeSetWithData } from '@/hooks/use-budget';
 import { setTotals } from '@/lib/budget';
 import { formatCurrency } from '@/lib/currency';
+import { formatPercent, percentOf } from '@/lib/percent';
 
 /**
  * The month at a glance: what is left to budget, how income is split across
@@ -47,12 +48,14 @@ export function BudgetSummary({
   const selected = groups.find((group) => group.id === selectedSetId);
   const spent = groups.reduce((sum, group) => sum + group.spent, 0);
   const income = summary.totalIncomePaise;
+  const starting = summary.startingBalancePaise;
+  // Money that can be budgeted: income plus opening balances of accounts that start this month.
+  const budgetable = income + starting;
   const allocated = summary.totalAllocatedPaise;
   const unbudgeted = Math.max(summary.toBudgetPaise, 0);
-  // Bar base: income, or the allocations when they are larger.
-  const base = Math.max(income, allocated);
-  const share = (paise: number) =>
-    base > 0 ? (Math.max(paise, 0) / base) * 100 : 0;
+  // Bar base: budgetable money, or the allocations when they are larger.
+  const base = Math.max(budgetable, allocated);
+  const share = (paise: number) => percentOf(Math.max(paise, 0), base);
 
   const overAllocated = summary.toBudgetPaise < 0;
   const headline = selected
@@ -66,7 +69,7 @@ export function BudgetSummary({
       };
   const pill = selected
     ? setPill(selected)
-    : incomePill(income, allocated, overAllocated);
+    : incomePill(budgetable, allocated, overAllocated, starting !== 0);
 
   const stats = selected
     ? [
@@ -78,6 +81,9 @@ export function BudgetSummary({
       ]
     : [
         { label: 'Income', paise: income },
+        ...(starting !== 0
+          ? [{ label: 'Starting balance', paise: starting }]
+          : []),
         { label: 'Budgeted', paise: allocated },
         { label: 'Spent', paise: spent },
         { label: 'Left in envelopes', paise: summary.availablePaise },
@@ -92,7 +98,7 @@ export function BudgetSummary({
         onClear={selected ? onClearSet : undefined}
         pill={<SummaryPill tone={pill.tone}>{pill.text}</SummaryPill>}
       >
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4 lg:flex lg:gap-8">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4 lg:flex lg:flex-wrap lg:gap-8">
           {stats.map((stat) => (
             <div key={stat.label} className="space-y-0.5">
               <dt className="text-xs text-muted-foreground">{stat.label}</dt>
@@ -115,9 +121,9 @@ export function BudgetSummary({
             ariaLabel={[
               ...groups.map(
                 (group) =>
-                  `${group.name} ${Math.round(share(group.allocated))}%`,
+                  `${group.name} ${formatPercent(share(group.allocated))}`,
               ),
-              `Not budgeted ${Math.round(share(unbudgeted))}%`,
+              `Not budgeted ${formatPercent(share(unbudgeted))}`,
             ].join(', ')}
             segments={groups.map((group) => ({
               key: group.id,
@@ -140,7 +146,7 @@ export function BudgetSummary({
                       leading={<SummaryDot color={group.color} />}
                       label={group.name}
                       amount={formatCurrency(group.allocated)}
-                      detail={`${Math.round(share(group.allocated))}%`}
+                      detail={formatPercent(share(group.allocated))}
                     />
                   </SummaryLegendButton>
                 </li>
@@ -152,7 +158,7 @@ export function BudgetSummary({
                   leading={<SummaryDot color="bg-muted-foreground/25" />}
                   label="Not budgeted"
                   amount={formatCurrency(unbudgeted)}
-                  detail={`${Math.round(share(unbudgeted))}%`}
+                  detail={formatPercent(share(unbudgeted))}
                   muted
                 />
               </li>
@@ -164,26 +170,31 @@ export function BudgetSummary({
   );
 }
 
-/** Pill for the whole month: how much of income is in envelopes. */
+/**
+ * Pill for the whole month: how much of the budgetable money is in envelopes.
+ * Names the starting balance too when an account starts this month.
+ */
 function incomePill(
-  income: number,
+  budgetable: number,
   allocated: number,
   overAllocated: boolean,
+  hasStarting: boolean,
 ): { text: string; tone: SummaryTone } {
+  const source = hasStarting ? 'income and starting balance' : 'income';
   if (overAllocated) {
     return {
-      text: `${formatCurrency(allocated - income)} more budgeted than came in`,
+      text: `${formatCurrency(allocated - budgetable)} more budgeted than your ${source}`,
       tone: 'negative',
     };
   }
-  if (income === 0)
+  if (budgetable === 0)
     return { text: 'No income this month yet', tone: 'neutral' };
-  const percent = Math.round((allocated / income) * 100);
+  const percent = percentOf(allocated, budgetable);
   return {
     text:
       percent >= 100
         ? 'Every rupee has a job'
-        : `${percent}% of income budgeted`,
+        : `${formatPercent(percent)} of ${source} budgeted`,
     tone: 'positive',
   };
 }
@@ -206,6 +217,9 @@ function setPill(group: {
   if (group.allocated === 0)
     return { text: 'Nothing budgeted', tone: 'neutral' };
   if (group.spent <= 0) return { text: 'Nothing spent yet', tone: 'neutral' };
-  const percent = Math.round((group.spent / group.allocated) * 100);
-  return { text: `${percent}% of budget spent`, tone: 'positive' };
+  const percent = percentOf(group.spent, group.allocated);
+  return {
+    text: `${formatPercent(percent)} of budget spent`,
+    tone: 'positive',
+  };
 }

@@ -37,6 +37,8 @@ export interface DashboardSummary {
   toBudgetPaise: number;
   availablePaise: number;
   totalIncomePaise: number;
+  /** Opening balances of accounts that start this month; budgetable, not income. */
+  startingBalancePaise: number;
   totalAllocatedPaise: number;
   month: number;
   year: number;
