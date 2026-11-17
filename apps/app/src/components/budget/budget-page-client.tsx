@@ -269,8 +269,8 @@ function FillDialog({
         <DialogHeader>
           <DialogTitle>Fill envelopes from defaults</DialogTitle>
           <DialogDescription>
-            Uses each envelope's default fill amount. Goals that have reached
-            their target are skipped.
+            Uses each envelope&apos;s default fill amount. Goals that have
+            reached their target are skipped.
           </DialogDescription>
         </DialogHeader>
 
