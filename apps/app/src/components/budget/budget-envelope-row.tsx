@@ -14,16 +14,18 @@ import { envelopeUsage } from '@/lib/budget';
 import { formatCurrency, toPaise } from '@/lib/currency';
 import { formatMonthKey, type MonthKey, parseMonthKey } from '@/lib/dates';
 import { errorMessage } from '@/lib/errors';
+import { formatPercent, percentOf } from '@/lib/percent';
 
 /**
  * What the bar and the line under it measure: savings toward the target for
- * a goal envelope, otherwise money used against what funded it this month.
+ * a goal envelope, otherwise money used against what funded it this month,
+ * naming any balance carried in from earlier months.
  */
 function rowProgress(envelope: EnvelopeWithData) {
   const target = envelope.goalAmountInPaise ?? 0;
   if (envelope.isGoal && target > 0) {
     const saved = Math.max(envelope.availablePaise, 0);
-    const percent = Math.min((saved / target) * 100, 100);
+    const percent = Math.min(percentOf(saved, target), 100);
     return {
       percent,
       over: false,
@@ -31,10 +33,17 @@ function rowProgress(envelope: EnvelopeWithData) {
     };
   }
   const usage = envelopeUsage(envelope);
+  const rollover = envelope.rolloverPaise;
+  const used = formatCurrency(usage.usedPaise);
   return {
     percent: usage.percent,
     over: usage.over,
-    text: `${formatCurrency(usage.usedPaise)} used of ${formatCurrency(usage.fundedPaise)}`,
+    text:
+      rollover < 0
+        ? `${used} used · started ${formatCurrency(-rollover)} short from earlier months`
+        : rollover > 0
+          ? `${used} used of ${formatCurrency(usage.fundedPaise)}, incl. ${formatCurrency(rollover)} carried over`
+          : `${used} used of ${formatCurrency(usage.fundedPaise)}`,
   };
 }
 
@@ -73,7 +82,7 @@ export function BudgetEnvelopeRow({
           </Link>
           <RowBadge envelope={envelope} />
           <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">
-            {Math.round(progress.percent)}%
+            {formatPercent(progress.percent)}
           </span>
         </div>
         <Progress
@@ -127,8 +136,15 @@ export function BudgetEnvelopeRow({
   );
 }
 
-/** Small tag beside the name: goal, overspent or spent in full. */
+/** Small tag beside the name: archived, goal, overspent or spent in full. */
 function RowBadge({ envelope }: { envelope: EnvelopeWithData }) {
+  if (envelope.isArchived) {
+    return (
+      <Badge variant="secondary" className="shrink-0 text-muted-foreground">
+        Archived
+      </Badge>
+    );
+  }
   if (envelope.isGoal) {
     return (
       <Badge

@@ -21,6 +21,7 @@ import {
 } from '@budgetcap/ui/components/select';
 import { toast } from '@budgetcap/ui/components/toast';
 import { PlusIcon } from '@budgetcap/ui/icons';
+import Link from 'next/link';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
@@ -43,10 +44,11 @@ import {
 import {
   type Envelope,
   type EnvelopeSetWithEnvelopes,
+  useServerBudget,
   useServerBudgetSummary,
   useServerEnvelopeSets,
 } from '@/hooks/use-server-budget';
-import { toPaise } from '@/lib/currency';
+import { formatCurrency, toPaise } from '@/lib/currency';
 import { errorMessage } from '@/lib/errors';
 
 type EnvelopeFormState =
@@ -80,6 +82,7 @@ export function EnvelopePageClient() {
   const [deletingEnvelope, setDeletingEnvelope] = useState<Envelope | null>(
     null,
   );
+  const [archiving, setArchiving] = useState<Envelope | null>(null);
 
   const sets = setsQuery.data ?? [];
   // A set picked in the summary legend; ignored once it is gone.
@@ -95,16 +98,22 @@ export function EnvelopePageClient() {
     setSetFormOpen(true);
   }
 
+  /** Archives or restores an envelope; archiving is confirmed first. */
   function handleArchive(envelope: Envelope) {
+    if (envelope.isArchived) setArchived(envelope, false);
+    else setArchiving(envelope);
+  }
+
+  function setArchived(envelope: Envelope, isArchived: boolean) {
     updateEnvelope.mutate(
-      { envelopeId: envelope.id, isArchived: !envelope.isArchived },
+      { envelopeId: envelope.id, isArchived },
       {
-        onSuccess: () =>
+        onSuccess: () => {
+          setArchiving(null);
           toast.add({
-            title: envelope.isArchived
-              ? 'Envelope restored'
-              : 'Envelope archived',
-          }),
+            title: `${envelope.name} ${isArchived ? 'archived' : 'restored'}`,
+          });
+        },
         onError: (error) =>
           toast.add({
             title: 'Could not update the envelope',
@@ -160,7 +169,7 @@ export function EnvelopePageClient() {
         <EmptyState
           variant="budgets"
           title="No envelope sets yet"
-          description="A set groups related envelopes, usually around one account or budget style."
+          description="A set groups related envelopes, such as monthly bills or savings goals."
           actionLabel="Create envelope set"
           onAction={openCreateSet}
         />
@@ -290,6 +299,13 @@ export function EnvelopePageClient() {
         }}
       />
 
+      <ArchiveEnvelopeDialog
+        envelope={archiving}
+        isPending={updateEnvelope.isPending}
+        onClose={() => setArchiving(null)}
+        onConfirm={(envelope) => setArchived(envelope, true)}
+      />
+
       <ConfirmDialog
         open={deletingSet !== null}
         onOpenChange={(open) => !open && setDeletingSet(null)}
@@ -339,6 +355,46 @@ export function EnvelopePageClient() {
   );
 }
 
+/**
+ * Confirms archiving an envelope, warning when this month's budget still
+ * has money in it.
+ */
+function ArchiveEnvelopeDialog({
+  envelope,
+  isPending,
+  onClose,
+  onConfirm,
+}: {
+  envelope: Envelope | null;
+  isPending: boolean;
+  onClose: () => void;
+  onConfirm: (envelope: Envelope) => void;
+}) {
+  const budgetQuery = useServerBudget();
+  const balance =
+    budgetQuery.data
+      ?.flatMap((set) => set.envelopes)
+      .find((item) => item.id === envelope?.id)?.availablePaise ?? 0;
+  const keepsHistory =
+    'Past months keep its history, and you can restore it any time.';
+
+  return (
+    <ConfirmDialog
+      open={envelope !== null}
+      onOpenChange={(open) => !open && onClose()}
+      title={`Archive ${envelope?.name ?? 'envelope'}?`}
+      description={
+        balance === 0
+          ? `It leaves your pickers and the monthly fill. ${keepsHistory}`
+          : `It still has ${formatCurrency(balance)}. Move that money to another envelope on the Transfers page first, or it stays listed on the Budget page under this envelope. ${keepsHistory}`
+      }
+      confirmLabel="Archive"
+      isPending={isPending}
+      onConfirm={() => envelope && onConfirm(envelope)}
+    />
+  );
+}
+
 function SetFormDialog({
   open,
   onOpenChange,
@@ -360,7 +416,8 @@ function SetFormDialog({
             {set ? 'Edit envelope set' : 'New envelope set'}
           </DialogTitle>
           <DialogDescription>
-            Sets group envelopes, usually around one account.
+            Sets group related envelopes, such as monthly bills or savings
+            goals.
           </DialogDescription>
         </DialogHeader>
         {open && (
@@ -449,7 +506,20 @@ function EnvelopeFormDialog({
             {envelope ? 'Edit envelope' : 'New envelope'}
           </DialogTitle>
           <DialogDescription>
-            Envelopes hold the money allocated to one category.
+            {envelope?.isGoal ? (
+              <>
+                This is a goal. Change its target and deadline on the{' '}
+                <Link
+                  href="/goals"
+                  className="font-medium text-accent-foreground underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+                >
+                  Goals page
+                </Link>
+                .
+              </>
+            ) : (
+              'Envelopes hold the money allocated to one category.'
+            )}
           </DialogDescription>
         </DialogHeader>
         {state && (

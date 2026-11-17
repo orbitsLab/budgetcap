@@ -122,7 +122,10 @@ function DialogForm({
   const accountsQuery = useServerAccounts();
   const budgetQuery = useServerBudget();
   const envelopes = useMemo(
-    () => (budgetQuery.data ?? []).flatMap((set) => set.envelopes),
+    () =>
+      (budgetQuery.data ?? [])
+        .flatMap((set) => set.envelopes)
+        .filter((envelope) => !envelope.isArchived),
     [budgetQuery.data],
   );
 
