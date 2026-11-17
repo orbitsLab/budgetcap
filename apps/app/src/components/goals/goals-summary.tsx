@@ -12,6 +12,7 @@ import {
 } from '@/components/summary-card';
 import { formatCurrency } from '@/lib/currency';
 import { type GoalProgress, type GoalStatus, goalProgress } from '@/lib/goals';
+import { formatPercent, percentOf } from '@/lib/percent';
 import type { GoalEnvelope } from './goal-card';
 
 /** Legend entries in display order, with the bar colour for each. */
@@ -21,7 +22,7 @@ export const goalStatuses: {
   color: string;
 }[] = [
   { status: 'on-track', label: 'On track', color: 'bg-primary' },
-  { status: 'behind', label: 'Behind', color: 'bg-primary/40' },
+  { status: 'behind', label: 'Behind', color: 'bg-destructive/35' },
   { status: 'overdue', label: 'Overdue', color: 'bg-destructive/70' },
   { status: 'reached', label: 'Reached', color: 'bg-primary/70' },
 ];
@@ -43,8 +44,10 @@ export function GoalsSummary({
   onClearStatus: () => void;
 }) {
   const progress = goals.map((goal) => goalProgress(goal));
-  const sum = (items: GoalProgress[], key: 'savedPaise' | 'targetPaise') =>
-    items.reduce((total, item) => total + item[key], 0);
+  const sum = (
+    items: GoalProgress[],
+    key: 'savedPaise' | 'targetPaise' | 'remainingPaise',
+  ) => items.reduce((total, item) => total + item[key], 0);
 
   const groups = goalStatuses
     .map((entry) => {
@@ -54,6 +57,7 @@ export function GoalsSummary({
         count: members.length,
         saved: sum(members, 'savedPaise'),
         target: sum(members, 'targetPaise'),
+        remaining: sum(members, 'remainingPaise'),
       };
     })
     .filter((group) => group.count > 0);
@@ -61,8 +65,13 @@ export function GoalsSummary({
 
   const saved = selected ? selected.saved : sum(progress, 'savedPaise');
   const target = selected ? selected.target : sum(progress, 'targetPaise');
+  // Summed per goal, so money saved past one target does not count toward another.
+  const remaining = selected
+    ? selected.remaining
+    : sum(progress, 'remainingPaise');
   const count = selected ? selected.count : goals.length;
-  const percent = target > 0 ? Math.round((saved / target) * 100) : 0;
+  // Share of the combined target covered, ignoring money past each goal's own target.
+  const percent = percentOf(target - remaining, target);
   const addedThisMonth = goals
     .filter(
       (_, index) => !selected || progress[index].status === selected.status,
@@ -71,12 +80,11 @@ export function GoalsSummary({
 
   // Bar base: the combined target of every goal.
   const allTarget = sum(progress, 'targetPaise');
-  const share = (paise: number) =>
-    allTarget > 0 ? Math.min((paise / allTarget) * 100, 100) : 0;
+  const share = (paise: number) => Math.min(percentOf(paise, allTarget), 100);
 
   const stats = [
     { label: 'Target', paise: target },
-    { label: 'Still to go', paise: Math.max(target - saved, 0) },
+    { label: 'Still to go', paise: remaining },
     { label: 'Added this month', paise: addedThisMonth },
   ];
 
@@ -93,10 +101,10 @@ export function GoalsSummary({
         onClear={selected ? onClearStatus : undefined}
         pill={
           <SummaryPill tone={saved > 0 ? 'positive' : 'neutral'}>
-            {percent >= 100
+            {remaining === 0 && target > 0
               ? 'Every target reached'
               : saved > 0
-                ? `${percent}% of ${formatCurrency(target)} saved`
+                ? `${formatPercent(percent)} of ${formatCurrency(target)} saved`
                 : 'Nothing saved yet'}
           </SummaryPill>
         }
@@ -116,7 +124,7 @@ export function GoalsSummary({
       {groups.length > 0 && allTarget > 0 && (
         <div className="space-y-3">
           <SummaryBar
-            ariaLabel={`${Math.round(share(sum(progress, 'savedPaise')))}% of all targets saved`}
+            ariaLabel={`${formatPercent(share(sum(progress, 'savedPaise')))} of all targets saved`}
             segments={groups.map((group) => ({
               key: group.status,
               color: group.color,
@@ -139,7 +147,7 @@ export function GoalsSummary({
                     <SummaryLegendRow
                       leading={<SummaryDot color={group.color} />}
                       label={group.label}
-                      amount={formatCurrency(group.saved)}
+                      amount={`${formatCurrency(group.saved)} saved`}
                       detail={`${group.count} ${
                         group.count === 1 ? 'goal' : 'goals'
                       }`}

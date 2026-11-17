@@ -7,12 +7,31 @@ import {
   shiftMonthKey,
   todayInputValue,
 } from '@/lib/dates';
+import { percentOf } from '@/lib/percent';
 
 /** Whole months from `from` to `to`; negative when `to` is earlier. */
 function monthsBetween(from: MonthKey, to: MonthKey): number {
   const a = parseMonthKey(from);
   const b = parseMonthKey(to);
   return (b.year - a.year) * 12 + (b.month - a.month);
+}
+
+/**
+ * Monthly amount that reaches `remainingPaise` by the deadline's month,
+ * counting this month. Null without a deadline or with nothing left to save.
+ */
+export function monthlyNeeded(
+  remainingPaise: number,
+  deadline: string | null,
+): number | null {
+  if (!deadline || remainingPaise <= 0) return null;
+  const monthsLeft = monthsBetween(
+    currentMonthKey(),
+    deadline.slice(0, 7) as MonthKey,
+  );
+  return monthsLeft > 0
+    ? Math.ceil(remainingPaise / monthsLeft / 100) * 100
+    : remainingPaise;
 }
 
 export interface GoalForecast {
@@ -42,7 +61,7 @@ export function goalForecast(goal: {
     rate > 0 ? shiftMonthKey(thisMonth, Math.ceil(remaining / rate)) : null;
   const atRate = landsIn
     ? `At ${formatCurrency(rate)}/month you reach it in ${formatMonthKey(landsIn, 'short')}.`
-    : 'Set a monthly default on this envelope to see when you reach it.';
+    : 'Set a monthly amount on this goal to see when you reach it.';
 
   if (!goal.deadline) return { message: atRate, warning: false };
 
@@ -64,7 +83,7 @@ export function goalForecast(goal: {
     };
   }
 
-  const needed = Math.ceil(remaining / monthsLeft);
+  const needed = monthlyNeeded(remaining, goal.deadline) ?? remaining;
   const onTrack = rate >= needed;
   return {
     message: onTrack
@@ -81,7 +100,7 @@ export interface GoalProgress {
   targetPaise: number;
   /** Target minus saved, never below zero. */
   remainingPaise: number;
-  /** Share of the target saved, 0–100. */
+  /** Share of the target saved, 0–100 with 2 decimal places. */
   percent: number;
   status: GoalStatus;
   forecast: GoalForecast | null;
@@ -116,8 +135,7 @@ export function goalProgress(goal: {
     savedPaise,
     targetPaise,
     remainingPaise: Math.max(targetPaise - savedPaise, 0),
-    percent:
-      targetPaise > 0 ? Math.min((savedPaise / targetPaise) * 100, 100) : 0,
+    percent: Math.min(percentOf(savedPaise, targetPaise), 100),
     status: reached
       ? 'reached'
       : overdue

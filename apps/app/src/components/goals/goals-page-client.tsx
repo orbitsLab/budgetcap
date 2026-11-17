@@ -45,7 +45,7 @@ import { useServerBudget } from '@/hooks/use-server-budget';
 import { formatCurrency, toPaise } from '@/lib/currency';
 import { toNoonIso } from '@/lib/dates';
 import { errorMessage } from '@/lib/errors';
-import { type GoalStatus, goalProgress } from '@/lib/goals';
+import { type GoalStatus, goalProgress, monthlyNeeded } from '@/lib/goals';
 
 const goalSkeletons = ['goal-1', 'goal-2', 'goal-3'];
 
@@ -288,6 +288,7 @@ function NewGoalDialog({
     isGoal: true;
     goalAmountInPaise: number;
     goalDeadline: string | null;
+    initialAmountInPaise: number;
   }) => void;
 }) {
   return (
@@ -327,9 +328,16 @@ function NewGoalForm({
   const [name, setName] = useState('');
   const [target, setTarget] = useState('');
   const [deadline, setDeadline] = useState('');
+  const [monthly, setMonthly] = useState('');
 
   const targetInPaise = toPaise(target);
-  const valid = setId !== '' && name.trim() !== '' && targetInPaise > 0;
+  const monthlyInPaise = monthly.trim() === '' ? 0 : toPaise(monthly);
+  const suggested = monthlyNeeded(targetInPaise, deadline || null);
+  const valid =
+    setId !== '' &&
+    name.trim() !== '' &&
+    targetInPaise > 0 &&
+    !Number.isNaN(monthlyInPaise);
 
   return (
     <form
@@ -342,6 +350,7 @@ function NewGoalForm({
           isGoal: true,
           goalAmountInPaise: targetInPaise,
           goalDeadline: toDeadline(deadline),
+          initialAmountInPaise: monthlyInPaise,
         });
       }}
       className="space-y-4"
@@ -399,6 +408,13 @@ function NewGoalForm({
         />
       </div>
 
+      <MonthlyAmountField
+        id="goal-monthly"
+        value={monthly}
+        onChange={setMonthly}
+        suggestedPaise={suggested}
+      />
+
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onCancel}>
           Cancel
@@ -424,6 +440,7 @@ function EditGoalDialog({
     name: string;
     goalAmountInPaise: number;
     goalDeadline: string | null;
+    initialAmountInPaise: number;
   }) => void;
 }) {
   return (
@@ -432,7 +449,7 @@ function EditGoalDialog({
         <DialogHeader>
           <DialogTitle>Edit goal</DialogTitle>
           <DialogDescription>
-            Update the target amount or deadline.
+            Update the target, deadline or monthly amount.
           </DialogDescription>
         </DialogHeader>
         {goal && (
@@ -461,6 +478,7 @@ function EditGoalForm({
     name: string;
     goalAmountInPaise: number;
     goalDeadline: string | null;
+    initialAmountInPaise: number;
   }) => void;
   onCancel: () => void;
 }) {
@@ -469,9 +487,18 @@ function EditGoalForm({
     goal.goalAmountInPaise ? String(goal.goalAmountInPaise / 100) : '',
   );
   const [deadline, setDeadline] = useState(dateInputValue(goal.goalDeadline));
+  const [monthly, setMonthly] = useState(
+    goal.initialAmountInPaise ? String(goal.initialAmountInPaise / 100) : '',
+  );
 
   const targetInPaise = toPaise(target);
-  const valid = name.trim() !== '' && targetInPaise > 0;
+  const monthlyInPaise = monthly.trim() === '' ? 0 : toPaise(monthly);
+  const suggested = monthlyNeeded(
+    targetInPaise - Math.max(goal.availablePaise, 0),
+    deadline || null,
+  );
+  const valid =
+    name.trim() !== '' && targetInPaise > 0 && !Number.isNaN(monthlyInPaise);
 
   return (
     <form
@@ -482,6 +509,7 @@ function EditGoalForm({
           name: name.trim(),
           goalAmountInPaise: targetInPaise,
           goalDeadline: toDeadline(deadline),
+          initialAmountInPaise: monthlyInPaise,
         });
       }}
       className="space-y-4"
@@ -516,6 +544,13 @@ function EditGoalForm({
         />
       </div>
 
+      <MonthlyAmountField
+        id="edit-goal-monthly"
+        value={monthly}
+        onChange={setMonthly}
+        suggestedPaise={suggested}
+      />
+
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onCancel}>
           Cancel
@@ -525,6 +560,54 @@ function EditGoalForm({
         </Button>
       </DialogFooter>
     </form>
+  );
+}
+
+/**
+ * Monthly amount for a goal, used by "Fill from defaults" on the Budget page.
+ * Offers the amount that meets the deadline when one is set.
+ */
+function MonthlyAmountField({
+  id,
+  value,
+  onChange,
+  suggestedPaise,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  suggestedPaise: number | null;
+}) {
+  const suggestedValue =
+    suggestedPaise !== null ? String(suggestedPaise / 100) : null;
+
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>Monthly amount (₹, optional)</Label>
+      <NumberInput
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="0.00"
+        aria-describedby={`${id}-hint`}
+      />
+      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+        {suggestedPaise !== null && suggestedValue !== value ? (
+          <>
+            {formatCurrency(suggestedPaise)}/month makes the deadline.{' '}
+            <button
+              type="button"
+              className="rounded-sm font-medium text-accent-foreground underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+              onClick={() => onChange(suggestedValue ?? '')}
+            >
+              Use it
+            </button>
+          </>
+        ) : (
+          'Budgeted into this goal each month when you fill from defaults.'
+        )}
+      </p>
+    </div>
   );
 }
 
@@ -554,7 +637,8 @@ function AddFundsDialog({
               month: 'long',
               year: 'numeric',
             })}
-            . Goal progress comes from envelope availability.
+            . Progress counts the money left in this goal, so spending from it
+            lowers progress.
           </DialogDescription>
         </DialogHeader>
         {goal && (
@@ -595,7 +679,7 @@ function AddFundsForm({
     ...(goal.initialAmountInPaise > 0
       ? [
           {
-            label: `Default ${formatCurrency(goal.initialAmountInPaise)}`,
+            label: `Monthly ${formatCurrency(goal.initialAmountInPaise)}`,
             paise: goal.initialAmountInPaise,
           },
         ]
