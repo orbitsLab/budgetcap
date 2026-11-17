@@ -9,8 +9,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@budgetcap/ui/components/dialog';
+import {
+  RadioGroup,
+  RadioGroupItem,
+} from '@budgetcap/ui/components/radio-group';
 import { toast } from '@budgetcap/ui/components/toast';
 import { CoinsIcon } from '@budgetcap/ui/icons';
+import { cn } from '@budgetcap/ui/lib/utils';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import {
@@ -31,7 +36,9 @@ import {
   useServerBudget,
   useServerBudgetSummary,
 } from '@/hooks/use-server-budget';
+import { formatCurrency } from '@/lib/currency';
 import { parseMonthKey, shiftMonthKey } from '@/lib/dates';
+import { goalProgress } from '@/lib/goals';
 
 export function BudgetPageClient() {
   const router = useRouter();
@@ -152,24 +159,20 @@ export function BudgetPageClient() {
       <FillDialog
         open={fillOpen}
         onOpenChange={setFillOpen}
+        envelopes={envelopes}
+        toBudgetPaise={summaryQuery.data?.toBudgetPaise}
         isPending={fillAll.isPending}
-        onFill={(mode) => {
-          if (!householdId || envelopes.length === 0) return;
+        onFill={(mode, envelopeIds) => {
+          if (!householdId || envelopeIds.length === 0) return;
           fillAll.mutate(
-            {
-              householdId,
-              envelopeIds: envelopes.map((envelope) => envelope.id),
-              month,
-              year,
-              mode,
-            },
+            { householdId, envelopeIds, month, year, mode },
             {
               onSuccess: () => {
                 toast.add({
                   title:
-                    mode === 'add'
-                      ? 'Defaults added to envelopes'
-                      : 'Envelopes set to their defaults',
+                    envelopeIds.length === 1
+                      ? '1 envelope filled'
+                      : `${envelopeIds.length} envelopes filled`,
                 });
                 setFillOpen(false);
               },
@@ -189,38 +192,182 @@ export function BudgetPageClient() {
   );
 }
 
+/** How "Fill from defaults" changes this month's allocations. */
+type FillMode = 'top-up' | 'add';
+
+/** One envelope's allocation before and after a fill. */
+interface FillChange {
+  envelope: EnvelopeWithData;
+  afterPaise: number;
+}
+
+/**
+ * Allocations a fill would change. Archived envelopes and goals that have
+ * reached their target are skipped. Top up raises an allocation to the
+ * default and never lowers it; add puts the default on top.
+ */
+function fillChanges(
+  envelopes: EnvelopeWithData[],
+  mode: FillMode,
+): FillChange[] {
+  return envelopes.flatMap((envelope) => {
+    const reached =
+      envelope.isGoal && goalProgress(envelope).status === 'reached';
+    const fill = envelope.initialAmountInPaise;
+    if (envelope.isArchived || reached || fill <= 0) return [];
+    if (mode === 'top-up') {
+      return envelope.allocatedPaise < fill
+        ? [{ envelope, afterPaise: fill }]
+        : [];
+    }
+    return [{ envelope, afterPaise: envelope.allocatedPaise + fill }];
+  });
+}
+
+const fillModes: { value: FillMode; label: string; description: string }[] = [
+  {
+    value: 'top-up',
+    label: 'Top up to defaults',
+    description:
+      'Raises each envelope to its default. Envelopes already at or above it are left alone.',
+  },
+  {
+    value: 'add',
+    label: 'Add defaults on top',
+    description:
+      'Adds each default to what is already budgeted this month, for example a second payday.',
+  },
+];
+
 function FillDialog({
   open,
   onOpenChange,
+  envelopes,
+  toBudgetPaise,
   isPending,
   onFill,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  envelopes: EnvelopeWithData[];
+  toBudgetPaise: number | undefined;
   isPending: boolean;
-  onFill: (mode: 'add' | 'set') => void;
+  onFill: (mode: 'add' | 'set', envelopeIds: string[]) => void;
 }) {
+  const [mode, setMode] = useState<FillMode>('top-up');
+  const changes = fillChanges(envelopes, mode);
+  const addedPaise = changes.reduce(
+    (sum, change) => sum + change.afterPaise - change.envelope.allocatedPaise,
+    0,
+  );
+  const leftAfter =
+    toBudgetPaise === undefined ? undefined : toBudgetPaise - addedPaise;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Fill envelopes from defaults</DialogTitle>
           <DialogDescription>
-            Every active envelope in this month uses its default fill amount.
-            Add keeps current allocations and adds the default; replace sets the
-            allocation to the default.
+            Uses each envelope's default fill amount. Goals that have reached
+            their target are skipped.
           </DialogDescription>
         </DialogHeader>
+
+        <RadioGroup
+          value={mode}
+          onValueChange={(value) => setMode(value as FillMode)}
+          aria-label="Fill method"
+        >
+          {fillModes.map((option) => (
+            // biome-ignore lint/a11y/noLabelWithoutControl: the radio inside is the control
+            <label
+              key={option.value}
+              className="flex cursor-pointer gap-3 rounded-lg border p-3 transition-colors has-data-checked:border-primary has-data-checked:bg-primary/5"
+            >
+              <RadioGroupItem value={option.value} className="mt-0.5" />
+              <span className="space-y-0.5">
+                <span className="block text-sm font-medium">
+                  {option.label}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {option.description}
+                </span>
+              </span>
+            </label>
+          ))}
+        </RadioGroup>
+
+        {changes.length === 0 ? (
+          <p className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
+            Every envelope is already at its default. Nothing to change.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            <ul className="max-h-48 divide-y overflow-y-auto rounded-lg border text-sm">
+              {changes.map(({ envelope, afterPaise }) => (
+                <li
+                  key={envelope.id}
+                  className="flex items-center justify-between gap-3 px-3 py-2"
+                >
+                  <span className="min-w-0 truncate">{envelope.name}</span>
+                  <span className="shrink-0 tabular-nums text-muted-foreground">
+                    {formatCurrency(envelope.allocatedPaise)} →{' '}
+                    <span className="font-medium text-foreground">
+                      {formatCurrency(afterPaise)}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <dl className="flex justify-between gap-3 text-sm">
+              <dt className="text-muted-foreground">Added to the budget</dt>
+              <dd className="font-medium tabular-nums">
+                {formatCurrency(addedPaise)}
+              </dd>
+            </dl>
+            {leftAfter !== undefined && (
+              <dl className="flex justify-between gap-3 text-sm">
+                <dt className="text-muted-foreground">
+                  {leftAfter < 0
+                    ? 'Over-allocated after'
+                    : 'Left to budget after'}
+                </dt>
+                <dd
+                  className={cn(
+                    'font-medium tabular-nums',
+                    leftAfter < 0 && 'text-destructive',
+                  )}
+                >
+                  {formatCurrency(Math.abs(leftAfter))}
+                </dd>
+              </dl>
+            )}
+          </div>
+        )}
+
         <DialogFooter>
           <Button
             variant="outline"
-            onClick={() => onFill('set')}
+            onClick={() => onOpenChange(false)}
             disabled={isPending}
           >
-            Replace
+            Cancel
           </Button>
-          <Button onClick={() => onFill('add')} disabled={isPending}>
-            {isPending ? 'Filling…' : 'Add defaults'}
+          <Button
+            onClick={() =>
+              onFill(
+                mode === 'top-up' ? 'set' : 'add',
+                changes.map((change) => change.envelope.id),
+              )
+            }
+            disabled={isPending || changes.length === 0}
+          >
+            {isPending
+              ? 'Filling…'
+              : changes.length === 0
+                ? 'Nothing to fill'
+                : `Fill ${changes.length} ${changes.length === 1 ? 'envelope' : 'envelopes'}`}
           </Button>
         </DialogFooter>
       </DialogContent>
