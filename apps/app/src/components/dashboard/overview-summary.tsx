@@ -16,15 +16,17 @@ import {
 import type { DashboardSummary, EnvelopeSetWithData } from '@/hooks/use-budget';
 import { setTotals } from '@/lib/budget';
 import { formatCurrency } from '@/lib/currency';
+import { formatPercent, percentOf } from '@/lib/percent';
 
 /** Part of the envelope money picked in the overview legend. */
 export type OverviewFocus = 'spent' | 'left';
 
 /**
- * The month at a glance: money still left in envelopes, how much of the
- * envelopes' money is spent, and the month's income, budget, spending and
- * unbudgeted income. Picking Spent or Left in the legend shows that amount
- * in the headline and re-sorts the budget progress below.
+ * The month at a glance: money still left to spend in envelopes (goal
+ * savings are counted apart), how much of that money is spent, and the
+ * month's income, budget, spending, goal savings and unbudgeted income.
+ * Picking Spent or Left in the legend shows that amount in the headline and
+ * re-sorts the budget progress below.
  */
 export function OverviewSummary({
   summary,
@@ -43,12 +45,16 @@ export function OverviewSummary({
   if (!summary || !sets) return <SummaryCardSkeleton stats={4} legend={2} />;
 
   const spent = sets.reduce((sum, set) => sum + setTotals(set).spent, 0);
-  const left = summary.availablePaise;
+  const envelopes = sets.flatMap((set) => set.envelopes);
+  const inGoals = envelopes
+    .filter((envelope) => envelope.isGoal)
+    .reduce((sum, envelope) => sum + envelope.availablePaise, 0);
+  // Spending money only: what goals hold is saved, not left to spend.
+  const left = summary.availablePaise - inGoals;
   const overAllocated = summary.toBudgetPaise < 0;
   // Bar base: what the envelopes held this month, spent plus what is left.
   const base = spent + Math.max(left, 0);
-  const share = (paise: number) =>
-    base > 0 ? (Math.max(paise, 0) / base) * 100 : 0;
+  const share = (paise: number) => percentOf(Math.max(paise, 0), base);
   const segments = [
     { key: 'spent', label: 'Spent', paise: spent, color: 'bg-primary/35' },
     {
@@ -62,7 +68,7 @@ export function OverviewSummary({
 
   const pill: { text: string; tone: SummaryTone } = selected
     ? {
-        text: `${Math.round(share(selected.paise))}% of envelope money`,
+        text: `${formatPercent(share(selected.paise))} of envelope money`,
         tone: 'neutral',
       }
     : spentPill(spent, left, base);
@@ -70,6 +76,7 @@ export function OverviewSummary({
     { label: 'Income', paise: summary.totalIncomePaise },
     { label: 'Budgeted', paise: summary.totalAllocatedPaise },
     { label: 'Spent', paise: spent },
+    ...(inGoals !== 0 ? [{ label: 'Saved in goals', paise: inGoals }] : []),
     {
       label: overAllocated ? 'Over-allocated' : 'Not budgeted',
       paise: summary.toBudgetPaise,
@@ -89,7 +96,7 @@ export function OverviewSummary({
         onClear={focus ? onClearFocus : undefined}
         pill={<SummaryPill tone={pill.tone}>{pill.text}</SummaryPill>}
       >
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4 lg:flex lg:gap-8">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:flex lg:flex-wrap lg:gap-8">
           {stats.map((stat) => (
             <div key={stat.label} className="space-y-0.5">
               <dt className="text-xs text-muted-foreground">{stat.label}</dt>
@@ -112,7 +119,7 @@ export function OverviewSummary({
             ariaLabel={segments
               .map(
                 (segment) =>
-                  `${segment.label} ${Math.round(share(segment.paise))}%`,
+                  `${segment.label} ${formatPercent(share(segment.paise))}`,
               )
               .join(', ')}
             segments={segments.map((segment) => ({
@@ -141,7 +148,7 @@ export function OverviewSummary({
                       </>
                     }
                     amount={formatCurrency(segment.paise)}
-                    detail={`${Math.round(share(segment.paise))}%`}
+                    detail={formatPercent(share(segment.paise))}
                   />
                 </SummaryLegendButton>
               </li>
@@ -165,7 +172,7 @@ function spentPill(
   if (base === 0) return { text: 'Nothing budgeted yet', tone: 'neutral' };
   if (spent === 0) return { text: 'Nothing spent yet', tone: 'neutral' };
   return {
-    text: `${Math.round((spent / base) * 100)}% of envelope money spent`,
+    text: `${formatPercent(percentOf(spent, base))} of envelope money spent`,
     tone: 'positive',
   };
 }
