@@ -18,6 +18,10 @@ import {
 import { cn } from '@budgetcap/ui/lib/utils';
 import { useMemo, useState } from 'react';
 import {
+  RecurringField,
+  useRecurring,
+} from '@/components/transactions/recurring-field';
+import {
   TransactionFormFields,
   type TransactionFormValues,
 } from '@/components/transactions/transaction-form-fields';
@@ -82,21 +86,25 @@ function buildPayeeMemory(
 }
 
 /**
- * Envelope and account to fill from a remembered payee, skipping fields the
- * user already chose and records that no longer exist.
+ * Envelope and account to fill from a remembered payee of the same type,
+ * skipping fields the user already chose and records that no longer exist.
+ * `payee` is the remembered name when anything was filled, otherwise null.
  */
 function payeeAutofill(
-  memory: PayeeMemory,
+  memory: PayeeMemory | undefined,
   {
+    type,
     touched,
     envelopes,
     accounts,
   }: {
+    type: TransactionType;
     touched: { account: boolean; envelope: boolean };
     envelopes: ServerEnvelope[];
     accounts: ServerAccount[];
   },
-): { envelopeId?: string; accountId?: string } {
+): { envelopeId?: string; accountId?: string; payee: string | null } {
+  if (!memory || memory.type !== type) return { payee: null };
   const envelopeId =
     memory.type === 'EXPENSE' &&
     !touched.envelope &&
@@ -108,8 +116,58 @@ function payeeAutofill(
     accounts.some((account) => account.id === memory.accountId)
       ? (memory.accountId ?? undefined)
       : undefined;
-  return { envelopeId, accountId };
+  return {
+    envelopeId,
+    accountId,
+    payee: envelopeId || accountId ? memory.payee : null,
+  };
 }
+
+/**
+ * Warnings for an expense that overspends its envelope or overdraws its
+ * account. Saving is still allowed.
+ */
+function expenseWarnings(
+  type: TransactionType,
+  amountPaise: number,
+  envelope: ServerEnvelope | undefined,
+  account: ServerAccount | undefined,
+): string[] {
+  const warnings: string[] = [];
+  if (type !== 'EXPENSE' || amountPaise <= 0) return warnings;
+  if (envelope && amountPaise > envelope.availablePaise) {
+    const over = amountPaise - Math.max(envelope.availablePaise, 0);
+    warnings.push(
+      `This puts ${envelope.name} ${formatCurrency(over)} over. You can cover it from another envelope on the Budget page.`,
+    );
+  }
+  if (account && account.balanceInPaise - amountPaise < 0) {
+    warnings.push(
+      `This takes ${account.name} to ${formatCurrency(account.balanceInPaise - amountPaise)}.`,
+    );
+  }
+  return warnings;
+}
+
+/** Form text that differs between logging an expense and recording income. */
+const typeCopy = {
+  EXPENSE: {
+    title: 'Log an expense',
+    description: 'Deducts money from the account and envelope.',
+    payeeLabel: 'Merchant or payee',
+    payeePlaceholder: 'Grocery store…',
+    submit: 'Record expense',
+    saved: 'Expense recorded',
+  },
+  INCOME: {
+    title: 'Record income',
+    description: 'Adds money to the household account.',
+    payeeLabel: 'Income source',
+    payeePlaceholder: 'Salary…',
+    submit: 'Add income',
+    saved: 'Income added',
+  },
+} as const;
 
 /**
  * Logs an expense or income. Typing a known payee suggests it and fills the
@@ -152,6 +210,7 @@ export function LogTransactionForm({
   const [envelopeId, setEnvelopeId] = useState(initial?.envelopeId ?? '');
   const [date, setDate] = useState(todayInputValue);
   const [notes, setNotes] = useState(initial?.notes ?? '');
+  const recurring = useRecurring(date);
   const [touched, setTouched] = useState({
     account: initial?.accountId !== undefined,
     envelope: initial?.envelopeId !== undefined,
@@ -191,18 +250,24 @@ export function LogTransactionForm({
     label: `${envelope.name} (${formatCurrency(envelope.availablePaise)} left)`,
   }));
 
+  const warnings = expenseWarnings(
+    type,
+    transactionAmountInPaise(amount) ?? 0,
+    envelopes.find((item) => item.id === envelopeId),
+    accounts.find((item) => item.id === accountId),
+  );
+
   function changePayee(value: string) {
     setPayee(value);
-    const memory = payeeMemory.get(value.trim().toLowerCase());
-    const fill =
-      memory?.type === type
-        ? payeeAutofill(memory, { touched, envelopes, accounts })
-        : {};
+    const fill = payeeAutofill(payeeMemory.get(value.trim().toLowerCase()), {
+      type,
+      touched,
+      envelopes,
+      accounts,
+    });
     if (fill.envelopeId) setEnvelopeId(fill.envelopeId);
     if (fill.accountId) setAccountId(fill.accountId);
-    setFilledFrom(
-      memory && (fill.envelopeId || fill.accountId) ? memory.payee : null,
-    );
+    setFilledFrom(fill.payee);
   }
 
   function applyFieldPatch(patch: Partial<TransactionFormValues>) {
@@ -246,16 +311,18 @@ export function LogTransactionForm({
         envelopeId: type === 'EXPENSE' ? envelopeId || undefined : undefined,
         date: toNoonIso(date),
         notes: notes.trim() || undefined,
+        ...recurring.payload,
       },
       {
         onSuccess: () => {
           toast.add({
-            title: type === 'EXPENSE' ? 'Expense recorded' : 'Income added',
+            title: typeCopy[type].saved,
             description: `${formatCurrency(amountInPaise)} for ${payee.trim()}.`,
           });
           setAmount('');
           setPayee('');
           setNotes('');
+          recurring.reset();
           setFilledFrom(null);
           setTouched({ account: false, envelope: false });
           onSaved?.();
@@ -276,13 +343,9 @@ export function LogTransactionForm({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <CardTitle className="text-base font-medium">
-              {type === 'EXPENSE' ? 'Log an expense' : 'Record income'}
+              {typeCopy[type].title}
             </CardTitle>
-            <CardDescription>
-              {type === 'EXPENSE'
-                ? 'Deducts money from the account and envelope.'
-                : 'Adds money to the household account.'}
-            </CardDescription>
+            <CardDescription>{typeCopy[type].description}</CardDescription>
           </div>
 
           <TypeToggle value={type} onChange={setType} />
@@ -295,10 +358,8 @@ export function LogTransactionForm({
             values={{ amount, payee, accountId, envelopeId, date, notes }}
             onChange={applyFieldPatch}
             onPayeeChange={changePayee}
-            payeeLabel={
-              type === 'EXPENSE' ? 'Merchant or payee' : 'Income source'
-            }
-            payeePlaceholder={type === 'EXPENSE' ? 'Grocery store…' : 'Salary…'}
+            payeeLabel={typeCopy[type].payeeLabel}
+            payeePlaceholder={typeCopy[type].payeePlaceholder}
             suggestions={suggestions}
             accountItems={accountItems}
             envelopeItems={envelopeItems}
@@ -310,6 +371,19 @@ export function LogTransactionForm({
             }
             autoFocus={autoFocus}
           />
+
+          <RecurringField idPrefix="tx" {...recurring.field} />
+
+          {warnings.length > 0 && (
+            <div
+              className="space-y-1 rounded-lg bg-destructive/10 p-3 text-xs text-destructive"
+              aria-live="polite"
+            >
+              {warnings.map((warning) => (
+                <p key={warning}>{warning}</p>
+              ))}
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             {onCancel && (
@@ -326,7 +400,7 @@ export function LogTransactionForm({
               ) : (
                 <>
                   <PlusIcon className="size-4" />
-                  {type === 'EXPENSE' ? 'Record expense' : 'Add income'}
+                  {typeCopy[type].submit}
                 </>
               )}
             </Button>

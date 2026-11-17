@@ -11,6 +11,10 @@ import {
 } from '@budgetcap/ui/components/dialog';
 import { toast } from '@budgetcap/ui/components/toast';
 import { useState } from 'react';
+import {
+  RecurringField,
+  useRecurring,
+} from '@/components/transactions/recurring-field';
 import { TransactionFormFields } from '@/components/transactions/transaction-form-fields';
 import { useServerAccounts } from '@/hooks/use-server-accounts';
 import { useServerEnvelopeSets } from '@/hooks/use-server-budget';
@@ -29,8 +33,9 @@ import {
 const NONE = 'none';
 
 /**
- * Edits a transaction's amount, payee, date and notes, plus its account and
- * envelope for income and expenses. Transfer endpoints stay as recorded.
+ * Edits a transaction's amount, payee, date and notes, plus its account,
+ * envelope and monthly repeat for income and expenses. Transfer endpoints stay
+ * as recorded, and copies made by a repeat cannot repeat themselves.
  */
 export function EditTransactionDialog({
   transaction,
@@ -74,6 +79,12 @@ function EditTransactionForm({
   const [notes, setNotes] = useState(transaction.notes ?? '');
   const [accountId, setAccountId] = useState(transaction.accountId ?? NONE);
   const [envelopeId, setEnvelopeId] = useState(transaction.envelopeId ?? NONE);
+  const recurring = useRecurring(date, {
+    repeat: transaction.isRecurring,
+    day: transaction.recurringDayOfMonth,
+  });
+  // Copies made by a repeat stay plain; the original carries the schedule.
+  const canRepeat = !isTransfer && !transaction.recurringParentId;
 
   const accountItems = [
     { value: NONE, label: 'No account' },
@@ -124,8 +135,7 @@ function EditTransactionForm({
             ? null
             : envelopeId,
         toEnvelopeId: transaction.toEnvelopeId,
-        isRecurring: transaction.isRecurring,
-        recurringDayOfMonth: transaction.recurringDayOfMonth,
+        ...recurring.payload,
       },
       {
         onSuccess: () => {
@@ -172,6 +182,10 @@ function EditTransactionForm({
           envelopeItems={envelopeItems}
           showRouting={!isTransfer}
         />
+
+        {canRepeat && (
+          <RecurringField idPrefix="edit-tx" {...recurring.field} />
+        )}
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onDone}>

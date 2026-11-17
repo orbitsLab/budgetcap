@@ -14,6 +14,7 @@ import { useMemo } from 'react';
 import { ListSkeleton } from '@/components/list-skeleton';
 import type { ServerTransaction } from '@/hooks/use-server-transactions';
 import { formatCurrency } from '@/lib/currency';
+import { formatPercent, percentOf } from '@/lib/percent';
 import { formatTransactionDate, transactionTitle } from '@/lib/transactions';
 
 const MS_PER_DAY = 86_400_000;
@@ -88,9 +89,7 @@ export function RecurringCharges({
   }, [transactions]);
 
   const share =
-    monthlyIncomePaise > 0
-      ? Math.round((chargesTotal / monthlyIncomePaise) * 100)
-      : null;
+    monthlyIncomePaise > 0 ? percentOf(chargesTotal, monthlyIncomePaise) : null;
 
   return (
     <Card className="h-full">
@@ -102,7 +101,9 @@ export function RecurringCharges({
           <CardDescription className="tabular-nums">
             {formatCurrency(chargesTotal)} a month across {charges.length}{' '}
             {charges.length === 1 ? 'charge' : 'charges'}
-            {share !== null ? ` · ${share}% of this month's income` : ''}
+            {share !== null
+              ? ` · ${formatPercent(share)} of this month's income`
+              : ''}
           </CardDescription>
         )}
       </CardHeader>
@@ -111,8 +112,8 @@ export function RecurringCharges({
           <ListSkeleton rows={3} icon />
         ) : charges.length === 0 ? (
           <p className="flex h-48 items-center justify-center text-center text-sm text-muted-foreground">
-            No recurring expenses yet. Mark a transaction as recurring to see it
-            here.
+            No recurring expenses yet. Turn on “Repeat every month” when you log
+            or edit an expense, such as rent or a subscription.
           </p>
         ) : (
           <ul className="-mx-2 max-h-72 divide-y overflow-y-auto px-2">
