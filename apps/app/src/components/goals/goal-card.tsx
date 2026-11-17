@@ -25,6 +25,7 @@ import Link from 'next/link';
 import type { EnvelopeWithData } from '@/hooks/use-budget';
 import { formatCurrency } from '@/lib/currency';
 import { type GoalStatus, goalProgress } from '@/lib/goals';
+import { formatPercent } from '@/lib/percent';
 import { formatTransactionDate } from '@/lib/transactions';
 
 export type GoalEnvelope = EnvelopeWithData & { setName: string };
@@ -131,7 +132,7 @@ export function GoalCard({
             </span>
           </p>
           <span className="shrink-0 pb-1 text-sm font-medium tabular-nums text-muted-foreground">
-            {Math.round(progress.percent)}%
+            {formatPercent(progress.percent)}
           </span>
         </div>
         <Progress

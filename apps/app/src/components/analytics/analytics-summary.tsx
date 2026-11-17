@@ -13,6 +13,7 @@ import {
   SummaryPill,
 } from '@/components/summary-card';
 import { formatCurrency } from '@/lib/currency';
+import { formatPercent, percentOf } from '@/lib/percent';
 
 interface MonthTotals {
   income: number;
@@ -20,11 +21,9 @@ interface MonthTotals {
   net: number;
 }
 
-/** Share of income kept, as a whole percentage, or `null` without income. */
+/** Share of income kept, as a percentage with 2 decimals, or `null` without income. */
 export function savingsRate(totals: MonthTotals): number | null {
-  return totals.income > 0
-    ? Math.round((totals.net / totals.income) * 100)
-    : null;
+  return totals.income > 0 ? percentOf(totals.net, totals.income) : null;
 }
 
 /**
@@ -55,8 +54,7 @@ export function AnalyticsSummary({
 
   // Bar base: income, or spending when more went out than came in.
   const base = Math.max(current.income, current.spending);
-  const share = (paise: number) =>
-    base > 0 ? (Math.max(paise, 0) / base) * 100 : 0;
+  const share = (paise: number) => percentOf(Math.max(paise, 0), base);
   const segments = [
     {
       label: 'Spent',
@@ -104,7 +102,7 @@ export function AnalyticsSummary({
             ariaLabel={segments
               .map(
                 (segment) =>
-                  `${segment.label} ${Math.round(share(segment.paise))}%`,
+                  `${segment.label} ${formatPercent(share(segment.paise))}`,
               )
               .join(', ')}
             segments={segments.map((segment) => ({
@@ -128,7 +126,7 @@ export function AnalyticsSummary({
                     </>
                   }
                   amount={formatCurrency(segment.paise)}
-                  detail={`${Math.round(share(segment.paise))}%`}
+                  detail={formatPercent(share(segment.paise))}
                 />
               </li>
             ))}
@@ -153,16 +151,20 @@ function RatePill({
     return <SummaryPill tone="neutral">No income this month</SummaryPill>;
   }
 
-  const change = comparedRate === null ? null : rate - comparedRate;
+  // Rounded so float subtraction never shows more than 2 decimals.
+  const change =
+    comparedRate === null
+      ? null
+      : Math.round((rate - comparedRate) * 100) / 100;
   return (
     <SummaryPill tone={rate < 0 ? 'negative' : 'positive'} className="gap-1">
-      {rate}% of income kept
+      {formatPercent(rate)} of income kept
       {change !== null && (
         <span className="font-normal opacity-80">
           {' · '}
           {change === 0
             ? `same as ${compareLabel}`
-            : `${change > 0 ? '↑' : '↓'} ${Math.abs(change)} pts vs ${compareLabel}`}
+            : `${change > 0 ? '↑' : '↓'} ${Math.abs(change).toFixed(2)} pts vs ${compareLabel}`}
         </span>
       )}
     </SummaryPill>

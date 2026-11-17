@@ -48,6 +48,7 @@ import type {
 import { setDefaultTotal } from '@/lib/budget';
 import { formatCurrency } from '@/lib/currency';
 import { errorMessage } from '@/lib/errors';
+import { formatPercent, percentOf } from '@/lib/percent';
 
 interface EnvelopeActions {
   onEdit: (envelope: Envelope) => void;
@@ -281,8 +282,7 @@ function EnvelopeRow({
     transition,
     isDragging,
   } = useSortable({ id: envelope.id });
-  const share =
-    setTotal > 0 ? (envelope.initialAmountInPaise / setTotal) * 100 : 0;
+  const share = percentOf(envelope.initialAmountInPaise, setTotal);
 
   return (
     <li
@@ -326,7 +326,7 @@ function EnvelopeRow({
       </div>
       <span
         className="hidden h-1 w-20 shrink-0 overflow-hidden rounded-full bg-muted sm:block"
-        title={`${Math.round(share)}% of this set`}
+        title={`${formatPercent(share)} of this set`}
         aria-hidden="true"
       >
         <span

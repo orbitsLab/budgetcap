@@ -13,6 +13,7 @@ import { ListSkeleton } from '@/components/list-skeleton';
 import type { ReportsPayload } from '@/hooks/use-server-reports';
 import { formatCurrency } from '@/lib/currency';
 import { formatMonthKey, type MonthKey } from '@/lib/dates';
+import { formatPercent, percentOf } from '@/lib/percent';
 
 /**
  * Where the month's expenses went by payee, largest first, with a bar for
@@ -94,10 +95,10 @@ export function TopPayees({
                         }}
                       />
                     </span>
-                    <span className="w-28 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+                    <span className="w-36 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
                       {payee.count} {payee.count === 1 ? 'payment' : 'payments'}
                       {total > 0
-                        ? ` · ${Math.round((payee.total / total) * 100)}%`
+                        ? ` · ${formatPercent(percentOf(payee.total, total))}`
                         : ''}
                     </span>
                   </span>

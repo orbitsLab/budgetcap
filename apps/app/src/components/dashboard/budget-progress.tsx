@@ -11,6 +11,7 @@ import type { EnvelopeSetWithData, EnvelopeWithData } from '@/hooks/use-budget';
 import { type EnvelopeUsage, envelopeUsage } from '@/lib/budget';
 import { formatCurrency } from '@/lib/currency';
 import { currentMonthKey } from '@/lib/dates';
+import { formatPercent } from '@/lib/percent';
 
 /** Header line, empty text and sort order for each pick in the overview legend. */
 const focusOrder: Record<
@@ -208,8 +209,8 @@ function ProgressRow({
               usage.over && '[&_[data-slot=progress-indicator]]:bg-destructive',
             )}
           />
-          <span className="w-9 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-            {Math.round(usage.percent)}%
+          <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+            {formatPercent(usage.percent)}
           </span>
         </span>
       </Link>

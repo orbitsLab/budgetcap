@@ -1,5 +1,6 @@
 import type { EnvelopeSetWithData, EnvelopeWithData } from '@/hooks/use-budget';
 import type { EnvelopeSetWithEnvelopes } from '@/hooks/use-server-budget';
+import { percentOf } from '@/lib/percent';
 
 /** How much of an envelope's money has been used this month. */
 export interface EnvelopeUsage {
@@ -7,7 +8,7 @@ export interface EnvelopeUsage {
   fundedPaise: number;
   /** Expenses and transfers out, in paise; `funded - used` is what is left. */
   usedPaise: number;
-  /** Share of the funded amount used, clamped to 0–100. */
+  /** Share of the funded amount used, 0–100 with 2 decimal places. */
   percent: number;
   /** Whether more was used than the envelope held. */
   over: boolean;
@@ -27,7 +28,7 @@ export function envelopeUsage(envelope: EnvelopeWithData): EnvelopeUsage {
   const over = envelope.availablePaise < 0;
   const percent =
     fundedPaise > 0
-      ? Math.min((usedPaise / fundedPaise) * 100, 100)
+      ? Math.min(percentOf(usedPaise, fundedPaise), 100)
       : usedPaise > 0
         ? 100
         : 0;

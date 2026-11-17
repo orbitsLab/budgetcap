@@ -14,6 +14,7 @@ import {
 import type { EnvelopeSetWithEnvelopes } from '@/hooks/use-server-budget';
 import { setDefaultTotal } from '@/lib/budget';
 import { formatCurrency } from '@/lib/currency';
+import { formatPercent, percentOf } from '@/lib/percent';
 
 /**
  * What the envelopes ask for each month by default, compared with this
@@ -52,8 +53,7 @@ export function EnvelopesSummary({
   const allTotal = groups.reduce((sum, group) => sum + group.total, 0);
   const count = (key: 'active' | 'goals' | 'archived') =>
     shown.reduce((sum, group) => sum + group[key], 0);
-  const share = (paise: number) =>
-    allTotal > 0 ? (paise / allTotal) * 100 : 0;
+  const share = (paise: number) => percentOf(paise, allTotal);
 
   const pill = incomePill(total, incomePaise);
   const stats = [
@@ -95,7 +95,7 @@ export function EnvelopesSummary({
           <SummaryBar
             ariaLabel={groups
               .map(
-                (group) => `${group.name} ${Math.round(share(group.total))}%`,
+                (group) => `${group.name} ${formatPercent(share(group.total))}`,
               )
               .join(', ')}
             segments={groups.map((group) => ({
@@ -119,7 +119,7 @@ export function EnvelopesSummary({
                       leading={<SummaryDot color={group.color} />}
                       label={group.name}
                       amount={formatCurrency(group.total)}
-                      detail={`${Math.round(share(group.total))}%`}
+                      detail={formatPercent(share(group.total))}
                     />
                   </SummaryLegendButton>
                 </li>
@@ -145,7 +145,7 @@ function incomePill(
     };
   }
   return {
-    text: `${Math.round((total / incomePaise) * 100)}% of this month's income`,
+    text: `${formatPercent(percentOf(total, incomePaise))} of this month's income`,
     over: false,
   };
 }

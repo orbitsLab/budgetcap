@@ -22,6 +22,7 @@ import {
 } from '@/lib/analytics';
 import { formatCurrency } from '@/lib/currency';
 import { formatMonthKey, type MonthKey } from '@/lib/dates';
+import { formatPercent, percentOf } from '@/lib/percent';
 
 const COLORS = [
   'var(--color-chart-1)',
@@ -138,7 +139,7 @@ export function SpendingByEnvelope({
                 </span>
                 {active && total > 0 && (
                   <span className="text-xs tabular-nums text-muted-foreground">
-                    {Math.round((active.value / total) * 100)}%
+                    {formatPercent(percentOf(active.value, total))}
                   </span>
                 )}
               </div>
@@ -161,7 +162,7 @@ export function SpendingByEnvelope({
                     <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                       {formatCurrency(item.value)}
                       {total > 0
-                        ? ` · ${Math.round((item.value / total) * 100)}%`
+                        ? ` · ${formatPercent(percentOf(item.value, total))}`
                         : ''}
                     </span>
                   </>

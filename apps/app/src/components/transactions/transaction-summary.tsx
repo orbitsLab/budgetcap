@@ -18,6 +18,7 @@ import {
 } from '@/components/summary-card';
 import type { ServerTransaction } from '@/hooks/use-server-transactions';
 import { formatCurrency } from '@/lib/currency';
+import { formatPercent, percentOf } from '@/lib/percent';
 
 type TransactionType = ServerTransaction['type'];
 
@@ -59,7 +60,7 @@ function summaryPill(
 ): { tone: SummaryTone; icon: typeof ArrowUpRightIcon; text: string } | null {
   const income = totals.INCOME;
   const percentOfIncome = (paise: number) =>
-    income > 0 ? Math.round((paise / income) * 100) : 0;
+    formatPercent(percentOf(paise, income));
   const average = (type: TransactionType) =>
     formatCurrency(Math.round(totals[type] / counts[type]));
 
@@ -70,7 +71,7 @@ function summaryPill(
       ? {
           tone: 'positive',
           icon: ArrowUpRightIcon,
-          text: `Kept ${percentOfIncome(net)}% of income`,
+          text: `Kept ${percentOfIncome(net)} of income`,
         }
       : {
           tone: 'negative',
@@ -92,7 +93,7 @@ function summaryPill(
       icon: ArrowDownRightIcon,
       text:
         income > 0
-          ? `${percentOfIncome(totals.EXPENSE)}% of income · avg ${average('EXPENSE')}`
+          ? `${percentOfIncome(totals.EXPENSE)} of income · avg ${average('EXPENSE')}`
           : `Avg ${average('EXPENSE')} per expense`,
     };
   }
@@ -131,7 +132,7 @@ export function TransactionSummary({
   }
   const net = totals.INCOME - totals.EXPENSE;
   const moved = totals.INCOME + totals.EXPENSE;
-  const share = (paise: number) => (moved > 0 ? (paise / moved) * 100 : 0);
+  const share = (paise: number) => percentOf(paise, moved);
   // With one type picked, its total leads instead of the net.
   const picked = legend.find((item) => item.type === selectedType);
   const headline = picked
@@ -170,7 +171,7 @@ export function TransactionSummary({
 
       <div className="space-y-3">
         <SummaryBar
-          ariaLabel={`Income ${Math.round(share(totals.INCOME))}%, spending ${Math.round(share(totals.EXPENSE))}% of money moved`}
+          ariaLabel={`Income ${formatPercent(share(totals.INCOME))}, spending ${formatPercent(share(totals.EXPENSE))} of money moved`}
           segments={legend.slice(0, 2).map((item) => ({
             key: item.type,
             color: item.dot,

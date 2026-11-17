@@ -15,6 +15,7 @@ import {
 import type { ServerAccount } from '@/hooks/use-server-accounts';
 import { accountTypes } from '@/lib/account-types';
 import { formatCurrency } from '@/lib/currency';
+import { formatPercent, percentOf } from '@/lib/percent';
 
 /**
  * Total balance across accounts, how much it moved this month, and a bar
@@ -58,7 +59,7 @@ export function AccountSummary({
     0,
   );
   const share = (balance: number) =>
-    positiveTotal > 0 ? (Math.max(balance, 0) / positiveTotal) * 100 : 0;
+    percentOf(Math.max(balance, 0), positiveTotal);
 
   return (
     <SummaryCard onClear={selectedType ? onClearType : undefined}>
@@ -87,7 +88,7 @@ export function AccountSummary({
             ariaLabel={groups
               .map(
                 (group) =>
-                  `${group.label} ${Math.round(share(group.balance))}%`,
+                  `${group.label} ${formatPercent(share(group.balance))}`,
               )
               .join(', ')}
             segments={groups.map((group) => ({
@@ -120,7 +121,7 @@ export function AccountSummary({
                       }
                       label={group.label}
                       amount={formatCurrency(group.balance)}
-                      detail={`${Math.round(share(group.balance))}%`}
+                      detail={formatPercent(share(group.balance))}
                     />
                   </SummaryLegendButton>
                 </li>

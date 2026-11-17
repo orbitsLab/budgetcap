@@ -9,6 +9,7 @@ import { ListSkeleton } from '@/components/list-skeleton';
 import type { ServerAccount } from '@/hooks/use-server-accounts';
 import { accountTypes } from '@/lib/account-types';
 import { formatCurrency } from '@/lib/currency';
+import { formatPercent, percentOf } from '@/lib/percent';
 
 /** How many accounts the panel lists before pointing to the Accounts page. */
 const SHOWN = 4;
@@ -111,8 +112,7 @@ function AccountRow({
     accountTypes.find((option) => option.value === account.type) ??
     accountTypes[0];
   const TypeIcon = type.icon;
-  const share =
-    total > 0 ? (Math.max(account.balanceInPaise, 0) / total) * 100 : 0;
+  const share = percentOf(Math.max(account.balanceInPaise, 0), total);
 
   return (
     <li>
@@ -142,7 +142,7 @@ function AccountRow({
           </span>
           <span
             className="ml-auto block h-1 w-16 overflow-hidden rounded-full bg-muted"
-            title={`${Math.round(share)}% of total balance`}
+            title={`${formatPercent(share)} of total balance`}
             aria-hidden="true"
           >
             <span
