@@ -32,14 +32,15 @@ import {
 } from './move-money-form';
 import { RecentMoves } from './recent-moves';
 
-const tabs = ['log', 'envelopes', 'accounts'] as const;
+const tabs = ['envelopes', 'accounts', 'log'] as const;
 type Tab = (typeof tabs)[number];
 
 const emptySelection: MoveSelection = { from: '', to: '' };
 
 /**
- * Log an expense or income, or move money between envelopes or accounts.
- * The open tab is kept in `?tab=` so each one can be linked to.
+ * Move money between envelopes or accounts, or log an expense or income.
+ * Opens on envelope moves; the open tab is kept in `?tab=` so each one can be
+ * linked to.
  */
 export function TransfersPageClient() {
   const searchParams = useSearchParams();
@@ -51,11 +52,11 @@ export function TransfersPageClient() {
   );
 
   const rawTab = searchParams.get('tab');
-  const tab: Tab = tabs.includes(rawTab as Tab) ? (rawTab as Tab) : 'log';
+  const tab: Tab = tabs.includes(rawTab as Tab) ? (rawTab as Tab) : 'envelopes';
 
   function changeTab(next: Tab) {
     const params = new URLSearchParams(searchParams.toString());
-    if (next === 'log') params.delete('tab');
+    if (next === 'envelopes') params.delete('tab');
     else params.set('tab', next);
     replaceQuery(params);
   }
@@ -101,7 +102,7 @@ export function TransfersPageClient() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Transfers"
-        description="Log spending and income, or move money between envelopes and accounts."
+        description="Move money between envelopes and accounts, or log spending and income."
         actions={
           <Button
             variant="ghost"
@@ -132,15 +133,15 @@ export function TransfersPageClient() {
           className="gap-6"
         >
           <TabsList className="grid w-full grid-cols-3 sm:flex sm:w-fit">
-            <TabsTrigger value="log" className="px-3">
-              <span className="sm:hidden">Log</span>
-              <span className="hidden sm:inline">Log transaction</span>
-            </TabsTrigger>
             <TabsTrigger value="envelopes" className="px-3">
               Envelopes
             </TabsTrigger>
             <TabsTrigger value="accounts" className="px-3">
               Accounts
+            </TabsTrigger>
+            <TabsTrigger value="log" className="px-3">
+              <span className="sm:hidden">Log</span>
+              <span className="hidden sm:inline">Log transaction</span>
             </TabsTrigger>
           </TabsList>
 
