@@ -25,6 +25,7 @@ function DatePicker({
   placeholder = 'Pick a date',
   disabled,
   clearable = true,
+  locale,
 }: {
   id?: string;
   value?: string;
@@ -32,6 +33,8 @@ function DatePicker({
   placeholder?: string;
   disabled?: boolean;
   clearable?: boolean;
+  /** Locale the chosen date is shown in, e.g. `en-IN`. Defaults to the browser's. */
+  locale?: string;
 }) {
   const [open, setOpen] = React.useState(false);
   const selected = parseDate(value);
@@ -63,7 +66,7 @@ function DatePicker({
       >
         <span className="truncate">
           {selected
-            ? selected.toLocaleDateString('en-IN', {
+            ? selected.toLocaleDateString(locale, {
                 day: 'numeric',
                 month: 'short',
                 year: 'numeric',
