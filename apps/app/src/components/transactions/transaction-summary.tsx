@@ -59,8 +59,8 @@ function summaryPill(
   counts: Record<TransactionType, number>,
 ): { tone: SummaryTone; icon: typeof ArrowUpRightIcon; text: string } | null {
   const income = totals.INCOME;
-  const percentOfIncome = (paise: number) =>
-    formatPercent(percentOf(paise, income));
+  const percentOfIncome = (minor: number) =>
+    formatPercent(percentOf(minor, income));
   const average = (type: TransactionType) =>
     formatCurrency(Math.round(totals[type] / counts[type]));
 
@@ -127,24 +127,24 @@ export function TransactionSummary({
   const totals = { INCOME: 0, EXPENSE: 0, TRANSFER: 0 };
   const counts = { INCOME: 0, EXPENSE: 0, TRANSFER: 0 };
   for (const transaction of transactions) {
-    totals[transaction.type] += transaction.amountInPaise;
+    totals[transaction.type] += transaction.amountMinor;
     counts[transaction.type] += 1;
   }
   const net = totals.INCOME - totals.EXPENSE;
   const moved = totals.INCOME + totals.EXPENSE;
-  const share = (paise: number) => percentOf(paise, moved);
+  const share = (minor: number) => percentOf(minor, moved);
   // With one type picked, its total leads instead of the net.
   const picked = legend.find((item) => item.type === selectedType);
   const headline = picked
     ? {
         label: picked.label,
-        paise: totals[picked.type],
+        minor: totals[picked.type],
         count: counts[picked.type],
         negative: false,
       }
     : {
         label: 'Net',
-        paise: net,
+        minor: net,
         count: transactions.length,
         negative: net < 0,
       };
@@ -156,7 +156,7 @@ export function TransactionSummary({
         label={`${headline.label} · ${period} · ${headline.count} ${
           headline.count === 1 ? 'transaction' : 'transactions'
         }`}
-        paise={headline.paise}
+        minor={headline.minor}
         negative={headline.negative}
         onClear={selectedType ? onClearType : undefined}
         pill={

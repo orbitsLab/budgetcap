@@ -1,4 +1,4 @@
-import { formatCurrency } from '@/lib/currency';
+import { formatCurrency, toMinor } from '@/lib/currency';
 import {
   currentMonthKey,
   formatMonthKey,
@@ -17,21 +17,23 @@ function monthsBetween(from: MonthKey, to: MonthKey): number {
 }
 
 /**
- * Monthly amount that reaches `remainingPaise` by the deadline's month,
+ * Monthly amount that reaches `remainingMinor` by the deadline's month,
  * counting this month. Null without a deadline or with nothing left to save.
  */
 export function monthlyNeeded(
-  remainingPaise: number,
+  remainingMinor: number,
   deadline: string | null,
 ): number | null {
-  if (!deadline || remainingPaise <= 0) return null;
+  if (!deadline || remainingMinor <= 0) return null;
   const monthsLeft = monthsBetween(
     currentMonthKey(),
     deadline.slice(0, 7) as MonthKey,
   );
+  // Rounded up to a whole currency unit.
+  const unit = toMinor(1);
   return monthsLeft > 0
-    ? Math.ceil(remainingPaise / monthsLeft / 100) * 100
-    : remainingPaise;
+    ? Math.ceil(remainingMinor / monthsLeft / unit) * unit
+    : remainingMinor;
 }
 
 export interface GoalForecast {
@@ -47,16 +49,16 @@ export interface GoalForecast {
  * month to make it.
  */
 export function goalForecast(goal: {
-  savedPaise: number;
-  targetPaise: number;
-  monthlyPaise: number;
+  savedMinor: number;
+  targetMinor: number;
+  monthlyMinor: number;
   deadline: string | null;
 }): GoalForecast | null {
-  const remaining = goal.targetPaise - goal.savedPaise;
-  if (goal.targetPaise <= 0 || remaining <= 0) return null;
+  const remaining = goal.targetMinor - goal.savedMinor;
+  if (goal.targetMinor <= 0 || remaining <= 0) return null;
 
   const thisMonth = currentMonthKey();
-  const rate = goal.monthlyPaise;
+  const rate = goal.monthlyMinor;
   const landsIn =
     rate > 0 ? shiftMonthKey(thisMonth, Math.ceil(remaining / rate)) : null;
   const atRate = landsIn
@@ -96,10 +98,10 @@ export function goalForecast(goal: {
 export type GoalStatus = 'on-track' | 'behind' | 'overdue' | 'reached';
 
 export interface GoalProgress {
-  savedPaise: number;
-  targetPaise: number;
+  savedMinor: number;
+  targetMinor: number;
   /** Target minus saved, never below zero. */
-  remainingPaise: number;
+  remainingMinor: number;
   /** Share of the target saved, 0–100 with 2 decimal places. */
   percent: number;
   status: GoalStatus;
@@ -112,30 +114,30 @@ export interface GoalProgress {
  * means the monthly default will not make the deadline.
  */
 export function goalProgress(goal: {
-  availablePaise: number;
-  goalAmountInPaise: number | null;
-  initialAmountInPaise: number;
+  availableMinor: number;
+  goalAmountMinor: number | null;
+  initialAmountMinor: number;
   goalDeadline: string | null;
 }): GoalProgress {
-  const targetPaise = goal.goalAmountInPaise ?? 0;
-  const savedPaise = Math.max(goal.availablePaise, 0);
-  const reached = targetPaise > 0 && savedPaise >= targetPaise;
+  const targetMinor = goal.goalAmountMinor ?? 0;
+  const savedMinor = Math.max(goal.availableMinor, 0);
+  const reached = targetMinor > 0 && savedMinor >= targetMinor;
   const overdue =
     !reached &&
     goal.goalDeadline !== null &&
     goal.goalDeadline.slice(0, 10) < todayInputValue();
   const forecast = goalForecast({
-    savedPaise,
-    targetPaise,
-    monthlyPaise: goal.initialAmountInPaise,
+    savedMinor,
+    targetMinor,
+    monthlyMinor: goal.initialAmountMinor,
     deadline: goal.goalDeadline,
   });
 
   return {
-    savedPaise,
-    targetPaise,
-    remainingPaise: Math.max(targetPaise - savedPaise, 0),
-    percent: Math.min(percentOf(savedPaise, targetPaise), 100),
+    savedMinor,
+    targetMinor,
+    remainingMinor: Math.max(targetMinor - savedMinor, 0),
+    percent: Math.min(percentOf(savedMinor, targetMinor), 100),
     status: reached
       ? 'reached'
       : overdue

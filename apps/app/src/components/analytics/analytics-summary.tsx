@@ -54,21 +54,21 @@ export function AnalyticsSummary({
 
   // Bar base: income, or spending when more went out than came in.
   const base = Math.max(current.income, current.spending);
-  const share = (paise: number) => percentOf(Math.max(paise, 0), base);
+  const share = (minor: number) => percentOf(Math.max(minor, 0), base);
   const segments = [
     {
       label: 'Spent',
-      paise: current.spending,
+      minor: current.spending,
       color: 'bg-destructive/70',
     },
-    { label: 'Kept', paise: Math.max(current.net, 0), color: 'bg-primary' },
+    { label: 'Kept', minor: Math.max(current.net, 0), color: 'bg-primary' },
   ];
 
   return (
     <SummaryCard>
       <SummaryHeadline
         label={`${negative ? 'Overspent' : 'Kept'} in ${monthLabel}`}
-        paise={current.net}
+        minor={current.net}
         negative={negative}
         pill={
           <RatePill
@@ -81,14 +81,14 @@ export function AnalyticsSummary({
         <dl className="grid grid-cols-2 gap-x-8 gap-y-3 lg:flex">
           <ChangeStat
             label="Income"
-            paise={current.income}
+            minor={current.income}
             change={current.income - compared.income}
             compareLabel={compareLabel}
             upIsGood
           />
           <ChangeStat
             label="Spending"
-            paise={current.spending}
+            minor={current.spending}
             change={current.spending - compared.spending}
             compareLabel={compareLabel}
             upIsGood={false}
@@ -102,13 +102,13 @@ export function AnalyticsSummary({
             ariaLabel={segments
               .map(
                 (segment) =>
-                  `${segment.label} ${formatPercent(share(segment.paise))}`,
+                  `${segment.label} ${formatPercent(share(segment.minor))}`,
               )
               .join(', ')}
             segments={segments.map((segment) => ({
               key: segment.label,
               color: segment.color,
-              percent: share(segment.paise),
+              percent: share(segment.minor),
             }))}
           />
           <SummaryLegend className="mx-0 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
@@ -125,8 +125,8 @@ export function AnalyticsSummary({
                       <span className="text-muted-foreground"> of income</span>
                     </>
                   }
-                  amount={formatCurrency(segment.paise)}
-                  detail={formatPercent(share(segment.paise))}
+                  amount={formatCurrency(segment.minor)}
+                  detail={formatPercent(share(segment.minor))}
                 />
               </li>
             ))}
@@ -177,13 +177,13 @@ function RatePill({
  */
 function ChangeStat({
   label,
-  paise,
+  minor,
   change,
   compareLabel,
   upIsGood,
 }: {
   label: string;
-  paise: number;
+  minor: number;
   change: number;
   compareLabel: string;
   upIsGood: boolean;
@@ -195,7 +195,7 @@ function ChangeStat({
     <div className="space-y-0.5">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="text-sm font-medium tabular-nums">
-        {formatCurrency(paise)}
+        {formatCurrency(minor)}
       </dd>
       <dd
         className={cn(

@@ -17,6 +17,7 @@ import {
 import { useServerAccounts } from '@/hooks/use-server-accounts';
 import { useServerBudget } from '@/hooks/use-server-budget';
 import type { ServerTransaction } from '@/hooks/use-server-transactions';
+import { fromMinor } from '@/lib/currency';
 
 /** Window event that opens the dialog; `detail` holds starting values. */
 const OPEN_EVENT = 'budgetcap:log-transaction';
@@ -32,7 +33,7 @@ export function repeatValues(
 ): LogTransactionInitial {
   return {
     type: transaction.type === 'INCOME' ? 'INCOME' : 'EXPENSE',
-    amount: String(transaction.amountInPaise / 100),
+    amount: fromMinor(transaction.amountMinor),
     payee: transaction.payee ?? '',
     accountId: transaction.accountId ?? undefined,
     envelopeId: transaction.envelopeId ?? undefined,

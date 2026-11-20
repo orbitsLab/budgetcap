@@ -54,14 +54,14 @@ export function SummaryCard({
 /** Headline figure with its label, optional pill and optional stats beside it. */
 export function SummaryHeadline({
   label,
-  paise,
+  minor,
   negative = false,
   onClear,
   pill,
   children,
 }: {
   label: React.ReactNode;
-  paise: number;
+  minor: number;
   negative?: boolean;
   onClear?: () => void;
   pill?: React.ReactNode;
@@ -81,7 +81,7 @@ export function SummaryHeadline({
               negative && 'text-destructive',
             )}
           >
-            <CountingAmount paise={paise} />
+            <CountingAmount minor={minor} />
           </p>
         </div>
         {pill}

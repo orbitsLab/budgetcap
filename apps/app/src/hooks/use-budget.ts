@@ -11,17 +11,17 @@ export interface EnvelopeWithData {
   name: string;
   isArchived: boolean;
   position: number;
-  allocatedPaise: number;
-  spentPaise: number;
-  transferredOutPaise: number;
-  incomePaise: number;
-  receivedTransferPaise: number;
-  rolloverPaise: number;
-  availablePaise: number;
+  allocatedMinor: number;
+  spentMinor: number;
+  transferredOutMinor: number;
+  incomeMinor: number;
+  receivedTransferMinor: number;
+  rolloverMinor: number;
+  availableMinor: number;
   isGoal: boolean;
-  goalAmountInPaise: number | null;
+  goalAmountMinor: number | null;
   goalDeadline: string | null;
-  initialAmountInPaise: number;
+  initialAmountMinor: number;
 }
 
 export interface EnvelopeSetWithData {
@@ -34,12 +34,12 @@ export interface EnvelopeSetWithData {
 }
 
 export interface DashboardSummary {
-  toBudgetPaise: number;
-  availablePaise: number;
-  totalIncomePaise: number;
+  toBudgetMinor: number;
+  availableMinor: number;
+  totalIncomeMinor: number;
   /** Opening balances of accounts that start this month; budgetable, not income. */
-  startingBalancePaise: number;
-  totalAllocatedPaise: number;
+  startingBalanceMinor: number;
+  totalAllocatedMinor: number;
   month: number;
   year: number;
 }
@@ -68,17 +68,17 @@ export function useUpdateAllocation() {
       envelopeId,
       month,
       year,
-      amountInPaise,
+      amountMinor,
     }: {
       envelopeId: string;
       month: number;
       year: number;
-      amountInPaise: number;
+      amountMinor: number;
     }) =>
       api.put(`/api/envelopes/${envelopeId}/allocations`, {
         month,
         year,
-        amountInPaise,
+        amountMinor,
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.budget.all() });
@@ -97,25 +97,25 @@ export function useCreateEnvelope() {
     mutationFn: ({
       envelopeSetId,
       name,
-      initialAmountInPaise = 0,
+      initialAmountMinor = 0,
       isGoal = false,
-      goalAmountInPaise,
+      goalAmountMinor,
       goalDeadline,
     }: {
       envelopeSetId: string;
       name: string;
-      initialAmountInPaise?: number;
+      initialAmountMinor?: number;
       isGoal?: boolean;
-      goalAmountInPaise?: number | null;
+      goalAmountMinor?: number | null;
       goalDeadline?: string | null;
     }) =>
       api.post<{ id: string }>(
         `/api/envelope-sets/${envelopeSetId}/envelopes`,
         {
           name,
-          initialAmountInPaise,
+          initialAmountMinor,
           isGoal,
-          goalAmountInPaise: goalAmountInPaise ?? null,
+          goalAmountMinor: goalAmountMinor ?? null,
           goalDeadline: goalDeadline ?? null,
         },
       ),
@@ -137,10 +137,10 @@ export function useUpdateEnvelope() {
       envelopeId: string;
       name?: string;
       envelopeSetId?: string;
-      initialAmountInPaise?: number;
+      initialAmountMinor?: number;
       isArchived?: boolean;
       isGoal?: boolean;
-      goalAmountInPaise?: number | null;
+      goalAmountMinor?: number | null;
       goalDeadline?: string | null;
     }) => api.patch(`/api/envelopes/${envelopeId}`, body),
     onSuccess: () => invalidateEnvelopeData(qc),

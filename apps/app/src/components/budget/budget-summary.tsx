@@ -16,7 +16,7 @@ import {
 } from '@/components/summary-card';
 import type { DashboardSummary, EnvelopeSetWithData } from '@/hooks/use-budget';
 import { setTotals } from '@/lib/budget';
-import { formatCurrency } from '@/lib/currency';
+import { currencyUnit, formatCurrency } from '@/lib/currency';
 import { formatPercent, percentOf } from '@/lib/percent';
 
 /**
@@ -47,25 +47,25 @@ export function BudgetSummary({
   }));
   const selected = groups.find((group) => group.id === selectedSetId);
   const spent = groups.reduce((sum, group) => sum + group.spent, 0);
-  const income = summary.totalIncomePaise;
-  const starting = summary.startingBalancePaise;
+  const income = summary.totalIncomeMinor;
+  const starting = summary.startingBalanceMinor;
   // Money that can be budgeted: income plus opening balances of accounts that start this month.
   const budgetable = income + starting;
-  const allocated = summary.totalAllocatedPaise;
-  const unbudgeted = Math.max(summary.toBudgetPaise, 0);
+  const allocated = summary.totalAllocatedMinor;
+  const unbudgeted = Math.max(summary.toBudgetMinor, 0);
   // Bar base: budgetable money, or the allocations when they are larger.
   const base = Math.max(budgetable, allocated);
-  const share = (paise: number) => percentOf(Math.max(paise, 0), base);
+  const share = (minor: number) => percentOf(Math.max(minor, 0), base);
 
-  const overAllocated = summary.toBudgetPaise < 0;
+  const overAllocated = summary.toBudgetMinor < 0;
   const headline = selected
     ? {
         label: `${selected.name} · left this month`,
-        paise: selected.available,
+        minor: selected.available,
       }
     : {
         label: overAllocated ? 'Over-allocated' : 'Left to budget',
-        paise: summary.toBudgetPaise,
+        minor: summary.toBudgetMinor,
       };
   const pill = selected
     ? setPill(selected)
@@ -73,28 +73,28 @@ export function BudgetSummary({
 
   const stats = selected
     ? [
-        { label: 'Budgeted', paise: selected.allocated },
-        { label: 'Spent', paise: selected.spent },
+        { label: 'Budgeted', minor: selected.allocated },
+        { label: 'Spent', minor: selected.spent },
         ...(selected.movedOut > 0
-          ? [{ label: 'Moved out', paise: selected.movedOut }]
+          ? [{ label: 'Moved out', minor: selected.movedOut }]
           : []),
       ]
     : [
-        { label: 'Income', paise: income },
+        { label: 'Income', minor: income },
         ...(starting !== 0
-          ? [{ label: 'Starting balance', paise: starting }]
+          ? [{ label: 'Starting balance', minor: starting }]
           : []),
-        { label: 'Budgeted', paise: allocated },
-        { label: 'Spent', paise: spent },
-        { label: 'Left in envelopes', paise: summary.availablePaise },
+        { label: 'Budgeted', minor: allocated },
+        { label: 'Spent', minor: spent },
+        { label: 'Left in envelopes', minor: summary.availableMinor },
       ];
 
   return (
     <SummaryCard onClear={selectedSetId ? onClearSet : undefined}>
       <SummaryHeadline
         label={headline.label}
-        paise={headline.paise}
-        negative={headline.paise < 0}
+        minor={headline.minor}
+        negative={headline.minor < 0}
         onClear={selected ? onClearSet : undefined}
         pill={<SummaryPill tone={pill.tone}>{pill.text}</SummaryPill>}
       >
@@ -105,10 +105,10 @@ export function BudgetSummary({
               <dd
                 className={cn(
                   'text-sm font-medium tabular-nums',
-                  stat.paise < 0 && 'text-destructive',
+                  stat.minor < 0 && 'text-destructive',
                 )}
               >
-                {formatCurrency(stat.paise)}
+                {formatCurrency(stat.minor)}
               </dd>
             </div>
           ))}
@@ -193,7 +193,7 @@ function incomePill(
   return {
     text:
       percent >= 100
-        ? 'Every rupee has a job'
+        ? `Every ${currencyUnit()} has a job`
         : `${formatPercent(percent)} of ${source} budgeted`,
     tone: 'positive',
   };

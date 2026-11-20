@@ -32,10 +32,10 @@ import {
   useCreateTransaction,
   useServerTransactions,
 } from '@/hooks/use-server-transactions';
-import { formatCurrency } from '@/lib/currency';
+import { formatCurrency, getLocale } from '@/lib/currency';
 import { todayInputValue, toNoonIso } from '@/lib/dates';
 import { errorMessage } from '@/lib/errors';
-import { transactionAmountInPaise } from '@/lib/transactions';
+import { transactionAmountMinor } from '@/lib/transactions';
 
 type TransactionType = 'EXPENSE' | 'INCOME';
 
@@ -129,21 +129,21 @@ function payeeAutofill(
  */
 function expenseWarnings(
   type: TransactionType,
-  amountPaise: number,
+  amountMinor: number,
   envelope: ServerEnvelope | undefined,
   account: ServerAccount | undefined,
 ): string[] {
   const warnings: string[] = [];
-  if (type !== 'EXPENSE' || amountPaise <= 0) return warnings;
-  if (envelope && amountPaise > envelope.availablePaise) {
-    const over = amountPaise - Math.max(envelope.availablePaise, 0);
+  if (type !== 'EXPENSE' || amountMinor <= 0) return warnings;
+  if (envelope && amountMinor > envelope.availableMinor) {
+    const over = amountMinor - Math.max(envelope.availableMinor, 0);
     warnings.push(
       `This puts ${envelope.name} ${formatCurrency(over)} over. You can cover it from another envelope on the Budget page.`,
     );
   }
-  if (account && account.balanceInPaise - amountPaise < 0) {
+  if (account && account.balanceMinor - amountMinor < 0) {
     warnings.push(
-      `This takes ${account.name} to ${formatCurrency(account.balanceInPaise - amountPaise)}.`,
+      `This takes ${account.name} to ${formatCurrency(account.balanceMinor - amountMinor)}.`,
     );
   }
   return warnings;
@@ -237,22 +237,22 @@ export function LogTransactionForm({
       Array.from(payeeMemory.values())
         .filter((memory) => memory.type === type)
         .map((memory) => memory.payee)
-        .sort((a, b) => a.localeCompare(b, 'en-IN')),
+        .sort((a, b) => a.localeCompare(b, getLocale())),
     [payeeMemory, type],
   );
 
   const accountItems = accounts.map((account) => ({
     value: account.id,
-    label: `${account.name} (${formatCurrency(account.balanceInPaise)})`,
+    label: `${account.name} (${formatCurrency(account.balanceMinor)})`,
   }));
   const envelopeItems = envelopes.map((envelope) => ({
     value: envelope.id,
-    label: `${envelope.name} (${formatCurrency(envelope.availablePaise)} left)`,
+    label: `${envelope.name} (${formatCurrency(envelope.availableMinor)} left)`,
   }));
 
   const warnings = expenseWarnings(
     type,
-    transactionAmountInPaise(amount) ?? 0,
+    transactionAmountMinor(amount) ?? 0,
     envelopes.find((item) => item.id === envelopeId),
     accounts.find((item) => item.id === accountId),
   );
@@ -288,9 +288,9 @@ export function LogTransactionForm({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const amountInPaise = transactionAmountInPaise(amount);
+    const amountMinor = transactionAmountMinor(amount);
 
-    if (!amountInPaise) {
+    if (!amountMinor) {
       toast.add({
         title: 'Enter a valid amount',
         description: 'The amount must be greater than zero.',
@@ -305,7 +305,7 @@ export function LogTransactionForm({
     createTransaction.mutate(
       {
         type,
-        amountInPaise,
+        amountMinor,
         payee: payee.trim(),
         accountId: accountId || undefined,
         envelopeId: type === 'EXPENSE' ? envelopeId || undefined : undefined,
@@ -317,7 +317,7 @@ export function LogTransactionForm({
         onSuccess: () => {
           toast.add({
             title: typeCopy[type].saved,
-            description: `${formatCurrency(amountInPaise)} for ${payee.trim()}.`,
+            description: `${formatCurrency(amountMinor)} for ${payee.trim()}.`,
           });
           setAmount('');
           setPayee('');

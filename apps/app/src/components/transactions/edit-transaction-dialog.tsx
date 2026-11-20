@@ -22,10 +22,11 @@ import {
   type ServerTransaction,
   useUpdateTransaction,
 } from '@/hooks/use-server-transactions';
+import { fromMinor } from '@/lib/currency';
 import { toNoonIso } from '@/lib/dates';
 import { errorMessage } from '@/lib/errors';
 import {
-  transactionAmountInPaise,
+  transactionAmountMinor,
   transactionRoute,
   transactionTypeLabel,
 } from '@/lib/transactions';
@@ -71,9 +72,7 @@ function EditTransactionForm({
   const envelopeSetsQuery = useServerEnvelopeSets();
   const isTransfer = transaction.type === 'TRANSFER';
 
-  const [amount, setAmount] = useState(
-    (transaction.amountInPaise / 100).toFixed(2),
-  );
+  const [amount, setAmount] = useState(fromMinor(transaction.amountMinor));
   const [payee, setPayee] = useState(transaction.payee ?? '');
   const [date, setDate] = useState(transaction.date.slice(0, 10));
   const [notes, setNotes] = useState(transaction.notes ?? '');
@@ -106,8 +105,8 @@ function EditTransactionForm({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const amountInPaise = transactionAmountInPaise(amount);
-    if (!amountInPaise) {
+    const amountMinor = transactionAmountMinor(amount);
+    if (!amountMinor) {
       toast.add({
         title: 'Enter a valid amount',
         description: 'The amount must be greater than zero.',
@@ -119,7 +118,7 @@ function EditTransactionForm({
       {
         id: transaction.id,
         type: transaction.type,
-        amountInPaise,
+        amountMinor,
         date: toNoonIso(date),
         payee: payee.trim() || null,
         notes: notes.trim() || null,

@@ -1,3 +1,5 @@
+import { getLocale } from '@/lib/currency';
+
 /**
  * Today's local calendar date as `YYYY-MM-DD`, for date inputs.
  */
@@ -53,15 +55,14 @@ export function shiftMonthKey(key: MonthKey, offset: number): MonthKey {
   return toMonthKey(date.getFullYear(), date.getMonth() + 1);
 }
 
-const longMonth = new Intl.DateTimeFormat('en-IN', {
-  month: 'long',
-  year: 'numeric',
-});
-const shortMonth = new Intl.DateTimeFormat('en-IN', {
-  month: 'short',
-  year: 'numeric',
-});
-const monthOnly = new Intl.DateTimeFormat('en-IN', { month: 'short' });
+const monthStyles: Record<
+  'long' | 'short' | 'month',
+  Intl.DateTimeFormatOptions
+> = {
+  long: { month: 'long', year: 'numeric' },
+  short: { month: 'short', year: 'numeric' },
+  month: { month: 'short' },
+};
 
 /**
  * Label for a month key: `November 2026` (long), `Nov 2026` (short) or `Nov`
@@ -72,15 +73,11 @@ export function formatMonthKey(
   style: 'long' | 'short' | 'month' = 'long',
 ): string {
   const { year, month } = parseMonthKey(key);
-  const formatter =
-    style === 'long' ? longMonth : style === 'short' ? shortMonth : monthOnly;
-  return formatter.format(new Date(year, month - 1, 1));
+  return new Date(year, month - 1, 1).toLocaleDateString(
+    getLocale(),
+    monthStyles[style],
+  );
 }
-
-const dayAndMonth = new Intl.DateTimeFormat('en-IN', {
-  day: 'numeric',
-  month: 'short',
-});
 
 /** `today`, `yesterday`, `3 days ago` within a week, otherwise `12 Oct`. */
 export function formatDaysAgo(iso: string, now = new Date()): string {
@@ -91,5 +88,8 @@ export function formatDaysAgo(iso: string, now = new Date()): string {
   if (days <= 0) return 'today';
   if (days === 1) return 'yesterday';
   if (days < 7) return `${days} days ago`;
-  return dayAndMonth.format(date);
+  return date.toLocaleDateString(getLocale(), {
+    day: 'numeric',
+    month: 'short',
+  });
 }

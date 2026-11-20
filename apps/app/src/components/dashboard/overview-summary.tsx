@@ -48,19 +48,19 @@ export function OverviewSummary({
   const envelopes = sets.flatMap((set) => set.envelopes);
   const inGoals = envelopes
     .filter((envelope) => envelope.isGoal)
-    .reduce((sum, envelope) => sum + envelope.availablePaise, 0);
+    .reduce((sum, envelope) => sum + envelope.availableMinor, 0);
   // Spending money only: what goals hold is saved, not left to spend.
-  const left = summary.availablePaise - inGoals;
-  const overAllocated = summary.toBudgetPaise < 0;
+  const left = summary.availableMinor - inGoals;
+  const overAllocated = summary.toBudgetMinor < 0;
   // Bar base: what the envelopes held this month, spent plus what is left.
   const base = spent + Math.max(left, 0);
-  const share = (paise: number) => percentOf(Math.max(paise, 0), base);
+  const share = (minor: number) => percentOf(Math.max(minor, 0), base);
   const segments = [
-    { key: 'spent', label: 'Spent', paise: spent, color: 'bg-primary/35' },
+    { key: 'spent', label: 'Spent', minor: spent, color: 'bg-primary/35' },
     {
       key: 'left',
       label: 'Left',
-      paise: Math.max(left, 0),
+      minor: Math.max(left, 0),
       color: 'bg-primary',
     },
   ] as const;
@@ -68,18 +68,18 @@ export function OverviewSummary({
 
   const pill: { text: string; tone: SummaryTone } = selected
     ? {
-        text: `${formatPercent(share(selected.paise))} of envelope money`,
+        text: `${formatPercent(share(selected.minor))} of envelope money`,
         tone: 'neutral',
       }
     : spentPill(spent, left, base);
   const stats = [
-    { label: 'Income', paise: summary.totalIncomePaise },
-    { label: 'Budgeted', paise: summary.totalAllocatedPaise },
-    { label: 'Spent', paise: spent },
-    ...(inGoals !== 0 ? [{ label: 'Saved in goals', paise: inGoals }] : []),
+    { label: 'Income', minor: summary.totalIncomeMinor },
+    { label: 'Budgeted', minor: summary.totalAllocatedMinor },
+    { label: 'Spent', minor: spent },
+    ...(inGoals !== 0 ? [{ label: 'Saved in goals', minor: inGoals }] : []),
     {
       label: overAllocated ? 'Over-allocated' : 'Not budgeted',
-      paise: summary.toBudgetPaise,
+      minor: summary.toBudgetMinor,
     },
   ];
 
@@ -91,7 +91,7 @@ export function OverviewSummary({
             ? `${selected.label} in envelopes this month`
             : 'Left to spend this month'
         }
-        paise={selected ? selected.paise : left}
+        minor={selected ? selected.minor : left}
         negative={!selected && left < 0}
         onClear={focus ? onClearFocus : undefined}
         pill={<SummaryPill tone={pill.tone}>{pill.text}</SummaryPill>}
@@ -103,10 +103,10 @@ export function OverviewSummary({
               <dd
                 className={cn(
                   'text-sm font-medium tabular-nums',
-                  stat.paise < 0 && 'text-destructive',
+                  stat.minor < 0 && 'text-destructive',
                 )}
               >
-                {formatCurrency(stat.paise)}
+                {formatCurrency(stat.minor)}
               </dd>
             </div>
           ))}
@@ -119,13 +119,13 @@ export function OverviewSummary({
             ariaLabel={segments
               .map(
                 (segment) =>
-                  `${segment.label} ${formatPercent(share(segment.paise))}`,
+                  `${segment.label} ${formatPercent(share(segment.minor))}`,
               )
               .join(', ')}
             segments={segments.map((segment) => ({
               key: segment.key,
               color: segment.color,
-              percent: share(segment.paise),
+              percent: share(segment.minor),
               dimmed: Boolean(focus && focus !== segment.key),
             }))}
           />
@@ -147,8 +147,8 @@ export function OverviewSummary({
                         </span>
                       </>
                     }
-                    amount={formatCurrency(segment.paise)}
-                    detail={formatPercent(share(segment.paise))}
+                    amount={formatCurrency(segment.minor)}
+                    detail={formatPercent(share(segment.minor))}
                   />
                 </SummaryLegendButton>
               </li>

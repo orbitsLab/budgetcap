@@ -30,7 +30,14 @@ import {
 import { cn } from '@budgetcap/ui/lib/utils';
 import { useState } from 'react';
 import { useCreateTransaction } from '@/hooks/use-server-transactions';
-import { formatCurrency, toPaise } from '@/lib/currency';
+import {
+  currencySymbol,
+  formatCurrency,
+  fromMinor,
+  getLocale,
+  quickAmounts,
+  toMinor,
+} from '@/lib/currency';
 import { todayInputValue, toNoonIso } from '@/lib/dates';
 import { errorMessage } from '@/lib/errors';
 
@@ -41,7 +48,7 @@ export interface MoveTarget {
   id: string;
   name: string;
   /** Available this month for envelopes, current balance for accounts. */
-  balancePaise: number;
+  balanceMinor: number;
 }
 
 /** The chosen source and destination ids; empty string when unset. */
@@ -80,9 +87,6 @@ const copy = {
   },
 } as const;
 
-/** Quick amounts in rupees offered under the amount field. */
-const QUICK_AMOUNTS = [500, 1000, 5000];
-
 /**
  * Moves money from one envelope or account to another. Shows both balances
  * before and after and blocks moving more than the source holds. From and
@@ -108,9 +112,9 @@ export function MoveMoneyForm({
   const { from: fromId, to: toId } = selection;
   const from = targets.find((target) => target.id === fromId);
   const to = targets.find((target) => target.id === toId);
-  const amountInPaise = toPaise(amount);
-  const validAmount = !Number.isNaN(amountInPaise) && amountInPaise > 0;
-  const tooMuch = !!from && validAmount && amountInPaise > from.balancePaise;
+  const amountMinor = toMinor(amount);
+  const validAmount = !Number.isNaN(amountMinor) && amountMinor > 0;
+  const tooMuch = !!from && validAmount && amountMinor > from.balanceMinor;
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -125,7 +129,7 @@ export function MoveMoneyForm({
     if (tooMuch) {
       toast.add({
         title: `Not enough in ${from.name}`,
-        description: `It has ${formatCurrency(from.balancePaise)} ${text.balance}.`,
+        description: `It has ${formatCurrency(from.balanceMinor)} ${text.balance}.`,
       });
       return;
     }
@@ -133,7 +137,7 @@ export function MoveMoneyForm({
     createTransfer.mutate(
       {
         type: 'TRANSFER',
-        amountInPaise,
+        amountMinor,
         ...(kind === 'envelope'
           ? { envelopeId: from.id, toEnvelopeId: to.id }
           : { accountId: from.id, toAccountId: to.id }),
@@ -144,7 +148,7 @@ export function MoveMoneyForm({
         onSuccess: () => {
           toast.add({
             title: 'Money moved',
-            description: `${formatCurrency(amountInPaise)} from ${from.name} to ${to.name}.`,
+            description: `${formatCurrency(amountMinor)} from ${from.name} to ${to.name}.`,
           });
           setAmount('');
           setNotes('');
@@ -212,7 +216,9 @@ export function MoveMoneyForm({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor={`${kind}-amount`}>Amount (₹)</Label>
+              <Label htmlFor={`${kind}-amount`}>
+                Amount ({currencySymbol()})
+              </Label>
               <NumberInput
                 id={`${kind}-amount`}
                 placeholder="0.00"
@@ -222,17 +228,17 @@ export function MoveMoneyForm({
                 required
               />
               <div className="flex flex-wrap gap-1.5">
-                {QUICK_AMOUNTS.map((rupees) => (
+                {quickAmounts().map((quick) => (
                   <QuickAmount
-                    key={rupees}
-                    label={formatCurrency(rupees * 100).replace(/\.00$/, '')}
-                    onClick={() => setAmount(String(rupees))}
+                    key={quick}
+                    label={formatCurrency(toMinor(quick)).replace(/\.0+$/, '')}
+                    onClick={() => setAmount(String(quick))}
                   />
                 ))}
-                {from && from.balancePaise > 0 && (
+                {from && from.balanceMinor > 0 && (
                   <QuickAmount
-                    label={`All ${formatCurrency(from.balancePaise)}`}
-                    onClick={() => setAmount(String(from.balancePaise / 100))}
+                    label={`All ${formatCurrency(from.balanceMinor)}`}
+                    onClick={() => setAmount(fromMinor(from.balanceMinor))}
                   />
                 )}
               </div>
@@ -240,6 +246,7 @@ export function MoveMoneyForm({
             <div className="space-y-1.5">
               <Label htmlFor={`${kind}-date`}>Date</Label>
               <DatePicker
+                locale={getLocale()}
                 id={`${kind}-date`}
                 value={date}
                 onChange={setDate}
@@ -263,7 +270,7 @@ export function MoveMoneyForm({
             <MovePreview
               from={from}
               to={to}
-              amountInPaise={amountInPaise}
+              amountMinor={amountMinor}
               tooMuch={tooMuch}
             />
           )}
@@ -282,7 +289,7 @@ export function MoveMoneyForm({
                 <>
                   <ArrowRightIcon className="size-4" />
                   {validAmount
-                    ? `Move ${formatCurrency(amountInPaise)}`
+                    ? `Move ${formatCurrency(amountMinor)}`
                     : 'Move money'}
                 </>
               )}
@@ -332,7 +339,7 @@ function TargetSelect({
               <span className="flex w-full items-center justify-between gap-4">
                 {target.name}
                 <span className="text-xs text-muted-foreground tabular-nums">
-                  {formatCurrency(target.balancePaise)} {balanceLabel}
+                  {formatCurrency(target.balanceMinor)} {balanceLabel}
                 </span>
               </span>
             </SelectItem>
@@ -365,17 +372,17 @@ function QuickAmount({
 function MovePreview({
   from,
   to,
-  amountInPaise,
+  amountMinor,
   tooMuch,
 }: {
   from: MoveTarget;
   to: MoveTarget;
-  amountInPaise: number;
+  amountMinor: number;
   tooMuch: boolean;
 }) {
   const rows = [
-    { target: from, after: from.balancePaise - amountInPaise },
-    { target: to, after: to.balancePaise + amountInPaise },
+    { target: from, after: from.balanceMinor - amountMinor },
+    { target: to, after: to.balanceMinor + amountMinor },
   ];
 
   return (
@@ -390,7 +397,7 @@ function MovePreview({
             <dt className="min-w-0 truncate">{target.name}</dt>
             <dd className="flex shrink-0 items-center gap-2 tabular-nums">
               <span className="text-muted-foreground">
-                {formatCurrency(target.balancePaise)}
+                {formatCurrency(target.balanceMinor)}
               </span>
               <ArrowRightIcon
                 className="size-3 text-muted-foreground"

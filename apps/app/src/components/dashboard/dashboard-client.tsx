@@ -34,6 +34,7 @@ import {
   useServerBudget,
   useServerBudgetSummary,
 } from '@/hooks/use-server-budget';
+import { getLocale } from '@/lib/currency';
 
 // Recharts is heavy; load the chart after the rest of the overview.
 const CashFlowChart = dynamic(
@@ -59,7 +60,7 @@ export function DashboardClient() {
   const accounts = useServerAccounts();
   const [focus, setFocus] = useState<OverviewFocus | null>(null);
 
-  const monthLabel = now.toLocaleDateString('en-IN', {
+  const monthLabel = now.toLocaleDateString(getLocale(), {
     month: 'long',
     year: 'numeric',
   });

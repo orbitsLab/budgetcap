@@ -43,7 +43,7 @@ export function TopPayees({
       const name = transaction.payee?.trim() || 'No payee';
       const key = name.toLowerCase();
       const entry = totals.get(key) ?? { name, total: 0, count: 0 };
-      entry.total += transaction.amountInPaise;
+      entry.total += transaction.amountMinor;
       entry.count += 1;
       totals.set(key, entry);
     }

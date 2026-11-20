@@ -26,7 +26,7 @@ import { cn } from '@budgetcap/ui/lib/utils';
 import { Fragment, useMemo, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import type { ServerTransaction } from '@/hooks/use-server-transactions';
-import { formatCurrency } from '@/lib/currency';
+import { formatCurrency, getLocale } from '@/lib/currency';
 import { formatMonthKey, type MonthKey } from '@/lib/dates';
 import {
   formatTransactionDate,
@@ -48,11 +48,12 @@ function sortTransactions(
   const factor = sort.direction === 'asc' ? 1 : -1;
   return transactions.toSorted((a, b) => {
     if (sort.key === 'amount') {
-      return (a.amountInPaise - b.amountInPaise) * factor;
+      return (a.amountMinor - b.amountMinor) * factor;
     }
     if (sort.key === 'payee') {
       return (
-        transactionTitle(a).localeCompare(transactionTitle(b), 'en-IN') * factor
+        transactionTitle(a).localeCompare(transactionTitle(b), getLocale()) *
+        factor
       );
     }
     return a.date.localeCompare(b.date) * factor;
@@ -81,9 +82,9 @@ function monthGroups(rows: ServerTransaction[]): Map<number, MonthGroup> {
     }
     current.count += 1;
     if (transaction.type === 'INCOME')
-      current.income += transaction.amountInPaise;
+      current.income += transaction.amountMinor;
     if (transaction.type === 'EXPENSE')
-      current.spending += transaction.amountInPaise;
+      current.spending += transaction.amountMinor;
   });
   return groups;
 }

@@ -24,20 +24,20 @@ import { formatPercent, percentOf } from '@/lib/percent';
  */
 export function AccountSummary({
   accounts,
-  monthChangePaise,
+  monthChangeMinor,
   selectedType,
   onSelectType,
   onClearType,
 }: {
   accounts: ServerAccount[];
   /** Net change across all accounts this month; undefined while loading. */
-  monthChangePaise: number | undefined;
+  monthChangeMinor: number | undefined;
   selectedType: ServerAccount['type'] | null;
   onSelectType: (type: ServerAccount['type']) => void;
   onClearType: () => void;
 }) {
   const total = accounts.reduce(
-    (sum, account) => sum + account.balanceInPaise,
+    (sum, account) => sum + account.balanceMinor,
     0,
   );
   const groups = accountTypes
@@ -48,7 +48,7 @@ export function AccountSummary({
         color: summaryColor(index),
         count: members.length,
         balance: members.reduce(
-          (sum, account) => sum + account.balanceInPaise,
+          (sum, account) => sum + account.balanceMinor,
           0,
         ),
       };
@@ -70,14 +70,14 @@ export function AccountSummary({
             {accounts.length === 1 ? 'account' : 'accounts'}
           </>
         }
-        paise={total}
+        minor={total}
         negative={total < 0}
         onClear={selectedType ? onClearType : undefined}
         pill={
-          monthChangePaise === undefined ? (
+          monthChangeMinor === undefined ? (
             <Skeleton className="h-6 w-40 rounded-full" />
           ) : (
-            <ChangePill paise={monthChangePaise} />
+            <ChangePill minor={monthChangeMinor} />
           )
         }
       />

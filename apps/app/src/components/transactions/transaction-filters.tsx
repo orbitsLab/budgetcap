@@ -22,6 +22,7 @@ import { cn } from '@budgetcap/ui/lib/utils';
 import { MonthPicker } from '@/components/month-picker';
 import type { ServerAccount } from '@/hooks/use-server-accounts';
 import type { ServerEnvelope } from '@/hooks/use-server-budget';
+import { currencySymbol } from '@/lib/currency';
 import type { MonthKey } from '@/lib/dates';
 import { formatTransactionDate } from '@/lib/transactions';
 
@@ -205,7 +206,7 @@ export function TransactionFilters({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search or ₹ amount…"
+            placeholder={`Search or ${currencySymbol()} amount…`}
             aria-label="Search transactions"
             className="pl-8"
           />

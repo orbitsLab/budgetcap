@@ -68,7 +68,7 @@ export function BudgetPageClient() {
       for (const envelope of set.envelopes) {
         spent.set(
           envelope.id,
-          envelope.spentPaise - envelope.transferredOutPaise,
+          envelope.spentMinor - envelope.transferredOutMinor,
         );
       }
     }
@@ -160,7 +160,7 @@ export function BudgetPageClient() {
         open={fillOpen}
         onOpenChange={setFillOpen}
         envelopes={envelopes}
-        toBudgetPaise={summaryQuery.data?.toBudgetPaise}
+        toBudgetMinor={summaryQuery.data?.toBudgetMinor}
         isPending={fillAll.isPending}
         onFill={(mode, envelopeIds) => {
           if (!householdId || envelopeIds.length === 0) return;
@@ -198,7 +198,7 @@ type FillMode = 'top-up' | 'add';
 /** One envelope's allocation before and after a fill. */
 interface FillChange {
   envelope: EnvelopeWithData;
-  afterPaise: number;
+  afterMinor: number;
 }
 
 /**
@@ -213,14 +213,14 @@ function fillChanges(
   return envelopes.flatMap((envelope) => {
     const reached =
       envelope.isGoal && goalProgress(envelope).status === 'reached';
-    const fill = envelope.initialAmountInPaise;
+    const fill = envelope.initialAmountMinor;
     if (envelope.isArchived || reached || fill <= 0) return [];
     if (mode === 'top-up') {
-      return envelope.allocatedPaise < fill
-        ? [{ envelope, afterPaise: fill }]
+      return envelope.allocatedMinor < fill
+        ? [{ envelope, afterMinor: fill }]
         : [];
     }
-    return [{ envelope, afterPaise: envelope.allocatedPaise + fill }];
+    return [{ envelope, afterMinor: envelope.allocatedMinor + fill }];
   });
 }
 
@@ -243,25 +243,25 @@ function FillDialog({
   open,
   onOpenChange,
   envelopes,
-  toBudgetPaise,
+  toBudgetMinor,
   isPending,
   onFill,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   envelopes: EnvelopeWithData[];
-  toBudgetPaise: number | undefined;
+  toBudgetMinor: number | undefined;
   isPending: boolean;
   onFill: (mode: 'add' | 'set', envelopeIds: string[]) => void;
 }) {
   const [mode, setMode] = useState<FillMode>('top-up');
   const changes = fillChanges(envelopes, mode);
-  const addedPaise = changes.reduce(
-    (sum, change) => sum + change.afterPaise - change.envelope.allocatedPaise,
+  const addedMinor = changes.reduce(
+    (sum, change) => sum + change.afterMinor - change.envelope.allocatedMinor,
     0,
   );
   const leftAfter =
-    toBudgetPaise === undefined ? undefined : toBudgetPaise - addedPaise;
+    toBudgetMinor === undefined ? undefined : toBudgetMinor - addedMinor;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -305,16 +305,16 @@ function FillDialog({
         ) : (
           <div className="space-y-2">
             <ul className="max-h-48 divide-y overflow-y-auto rounded-lg border text-sm">
-              {changes.map(({ envelope, afterPaise }) => (
+              {changes.map(({ envelope, afterMinor }) => (
                 <li
                   key={envelope.id}
                   className="flex items-center justify-between gap-3 px-3 py-2"
                 >
                   <span className="min-w-0 truncate">{envelope.name}</span>
                   <span className="shrink-0 tabular-nums text-muted-foreground">
-                    {formatCurrency(envelope.allocatedPaise)} →{' '}
+                    {formatCurrency(envelope.allocatedMinor)} →{' '}
                     <span className="font-medium text-foreground">
-                      {formatCurrency(afterPaise)}
+                      {formatCurrency(afterMinor)}
                     </span>
                   </span>
                 </li>
@@ -323,7 +323,7 @@ function FillDialog({
             <dl className="flex justify-between gap-3 text-sm">
               <dt className="text-muted-foreground">Added to the budget</dt>
               <dd className="font-medium tabular-nums">
-                {formatCurrency(addedPaise)}
+                {formatCurrency(addedMinor)}
               </dd>
             </dl>
             {leftAfter !== undefined && (

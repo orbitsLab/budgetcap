@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@budgetcap/ui/components/select';
+import { currencySymbol, getLocale } from '@/lib/currency';
 
 export interface TransactionFormValues {
   amount: string;
@@ -76,7 +77,9 @@ export function TransactionFormFields({
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="grid gap-2">
-          <Label htmlFor={`${idPrefix}-amount`}>Amount (₹)</Label>
+          <Label htmlFor={`${idPrefix}-amount`}>
+            Amount ({currencySymbol()})
+          </Label>
           <NumberInput
             id={`${idPrefix}-amount`}
             autoFocus={autoFocus}
@@ -188,6 +191,7 @@ export function TransactionFormFields({
         <div className="grid gap-2">
           <Label htmlFor={`${idPrefix}-date`}>Date</Label>
           <DatePicker
+            locale={getLocale()}
             id={`${idPrefix}-date`}
             value={values.date}
             onChange={(date) => onChange({ date })}

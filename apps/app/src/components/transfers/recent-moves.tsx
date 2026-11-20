@@ -73,7 +73,7 @@ export function RecentMoves({ kind }: { kind: MoveKind }) {
                     </p>
                   </div>
                   <span className="shrink-0 font-medium tabular-nums">
-                    {formatCurrency(move.amountInPaise)}
+                    {formatCurrency(move.amountMinor)}
                   </span>
                 </li>
               );

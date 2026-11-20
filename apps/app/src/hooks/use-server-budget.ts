@@ -20,9 +20,9 @@ export interface Envelope {
   isArchived: boolean;
   position: number;
   isGoal: boolean;
-  goalAmountInPaise: number | null;
+  goalAmountMinor: number | null;
   goalDeadline: string | null;
-  initialAmountInPaise: number;
+  initialAmountMinor: number;
   createdAt: string;
 }
 

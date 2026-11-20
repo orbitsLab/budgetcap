@@ -282,7 +282,7 @@ function EnvelopeRow({
     transition,
     isDragging,
   } = useSortable({ id: envelope.id });
-  const share = percentOf(envelope.initialAmountInPaise, setTotal);
+  const share = percentOf(envelope.initialAmountMinor, setTotal);
 
   return (
     <li
@@ -337,11 +337,11 @@ function EnvelopeRow({
       <span
         className={cn(
           'shrink-0 text-right text-sm tabular-nums sm:w-28',
-          envelope.initialAmountInPaise === 0 && 'text-muted-foreground',
+          envelope.initialAmountMinor === 0 && 'text-muted-foreground',
         )}
         title="Default monthly fill"
       >
-        {formatCurrency(envelope.initialAmountInPaise)}
+        {formatCurrency(envelope.initialAmountMinor)}
       </span>
       <EnvelopeMenu envelope={envelope} {...actions} />
     </li>

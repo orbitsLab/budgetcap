@@ -73,13 +73,13 @@ export function TransfersPageClient() {
   const accountTargets: MoveTarget[] = accounts.map((account) => ({
     id: account.id,
     name: account.name,
-    balancePaise: account.balanceInPaise,
+    balanceMinor: account.balanceMinor,
   }));
   // Envelopes as move targets, with how much of each is used for the list.
   const envelopeItems = envelopes.map((envelope) => ({
     id: envelope.id,
     name: envelope.name,
-    balancePaise: envelope.availablePaise,
+    balanceMinor: envelope.availableMinor,
     usedPercent: envelopeUsage(envelope).percent,
   }));
 

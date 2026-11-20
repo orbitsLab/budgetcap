@@ -25,12 +25,12 @@ const focusOrder: Record<
   spent: {
     description: 'Envelopes with the most spent this month',
     empty: 'Nothing spent from envelopes this month.',
-    amount: (envelope) => envelopeUsage(envelope).usedPaise,
+    amount: (envelope) => envelopeUsage(envelope).usedMinor,
   },
   left: {
     description: 'Envelopes with the most left this month',
     empty: 'No money left in envelopes this month.',
-    amount: (envelope) => envelope.availablePaise,
+    amount: (envelope) => envelope.availableMinor,
   },
 };
 
@@ -121,7 +121,7 @@ function pickEnvelopes(
   const used = sets
     .flatMap((set) => set.envelopes)
     .map((envelope) => ({ envelope, usage: envelopeUsage(envelope) }))
-    .filter(({ usage }) => usage.fundedPaise > 0 || usage.usedPaise > 0);
+    .filter(({ usage }) => usage.fundedMinor > 0 || usage.usedMinor > 0);
 
   if (focus) {
     const order = focusOrder[focus];
@@ -160,11 +160,11 @@ function usageText(
   usage: EnvelopeUsage,
   showLeft: boolean,
 ): string {
-  if (usage.over) return `Over by ${formatCurrency(-envelope.availablePaise)}`;
+  if (usage.over) return `Over by ${formatCurrency(-envelope.availableMinor)}`;
   if (showLeft) {
-    return `${formatCurrency(envelope.availablePaise)} left of ${formatCurrency(usage.fundedPaise)}`;
+    return `${formatCurrency(envelope.availableMinor)} left of ${formatCurrency(usage.fundedMinor)}`;
   }
-  return `${formatCurrency(usage.usedPaise)} of ${formatCurrency(usage.fundedPaise)}`;
+  return `${formatCurrency(usage.usedMinor)} of ${formatCurrency(usage.fundedMinor)}`;
 }
 
 /** One envelope: name, usage line and a bar with its percentage used. */

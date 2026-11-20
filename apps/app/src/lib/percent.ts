@@ -1,7 +1,4 @@
-const percentFormatter = new Intl.NumberFormat('en-IN', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
+import { getLocale } from '@/lib/currency';
 
 /**
  * Share of `whole` that `part` is, as a percentage rounded to 2 decimal
@@ -15,5 +12,10 @@ export function percentOf(part: number, whole: number): number {
 
 /** Format a percentage with 2 decimal places, such as `58.23%`. */
 export function formatPercent(percent: number): string {
-  return `${percentFormatter.format(percent).replace('-', '−')}%`;
+  return `${percent
+    .toLocaleString(getLocale(), {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
+    .replace('-', '−')}%`;
 }

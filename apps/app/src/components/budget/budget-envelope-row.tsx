@@ -11,7 +11,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { type EnvelopeWithData, useUpdateAllocation } from '@/hooks/use-budget';
 import { envelopeUsage } from '@/lib/budget';
-import { formatCurrency, toPaise } from '@/lib/currency';
+import { formatCurrency, fromMinor, toMinor } from '@/lib/currency';
 import { formatMonthKey, type MonthKey, parseMonthKey } from '@/lib/dates';
 import { errorMessage } from '@/lib/errors';
 import { formatPercent, percentOf } from '@/lib/percent';
@@ -22,9 +22,9 @@ import { formatPercent, percentOf } from '@/lib/percent';
  * naming any balance carried in from earlier months.
  */
 function rowProgress(envelope: EnvelopeWithData) {
-  const target = envelope.goalAmountInPaise ?? 0;
+  const target = envelope.goalAmountMinor ?? 0;
   if (envelope.isGoal && target > 0) {
-    const saved = Math.max(envelope.availablePaise, 0);
+    const saved = Math.max(envelope.availableMinor, 0);
     const percent = Math.min(percentOf(saved, target), 100);
     return {
       percent,
@@ -33,8 +33,8 @@ function rowProgress(envelope: EnvelopeWithData) {
     };
   }
   const usage = envelopeUsage(envelope);
-  const rollover = envelope.rolloverPaise;
-  const used = formatCurrency(usage.usedPaise);
+  const rollover = envelope.rolloverMinor;
+  const used = formatCurrency(usage.usedMinor);
   return {
     percent: usage.percent,
     over: usage.over,
@@ -42,8 +42,8 @@ function rowProgress(envelope: EnvelopeWithData) {
       rollover < 0
         ? `${used} used · started ${formatCurrency(-rollover)} short from earlier months`
         : rollover > 0
-          ? `${used} used of ${formatCurrency(usage.fundedPaise)}, incl. ${formatCurrency(rollover)} carried over`
-          : `${used} used of ${formatCurrency(usage.fundedPaise)}`,
+          ? `${used} used of ${formatCurrency(usage.fundedMinor)}, incl. ${formatCurrency(rollover)} carried over`
+          : `${used} used of ${formatCurrency(usage.fundedMinor)}`,
   };
 }
 
@@ -56,18 +56,18 @@ export function BudgetEnvelopeRow({
   envelope,
   month,
   previousMonth,
-  lastMonthSpentPaise,
+  lastMonthSpentMinor,
   onCover,
 }: {
   envelope: EnvelopeWithData;
   month: MonthKey;
   previousMonth: MonthKey;
   /** Last month's expenses; hidden when there were none. */
-  lastMonthSpentPaise: number | undefined;
+  lastMonthSpentMinor: number | undefined;
   onCover: () => void;
 }) {
   const progress = rowProgress(envelope);
-  const left = envelope.availablePaise;
+  const left = envelope.availableMinor;
 
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3.5 sm:grid-cols-[minmax(0,1fr)_9rem_9rem] sm:gap-x-6">
@@ -99,10 +99,10 @@ export function BudgetEnvelopeRow({
         />
         <p className="flex flex-wrap gap-x-3 text-xs tabular-nums text-muted-foreground">
           <span>{progress.text}</span>
-          {!!lastMonthSpentPaise && (
+          {!!lastMonthSpentMinor && (
             <span>
               {formatMonthKey(previousMonth, 'month')}: spent{' '}
-              {formatCurrency(lastMonthSpentPaise)}
+              {formatCurrency(lastMonthSpentMinor)}
             </span>
           )}
         </p>
@@ -156,17 +156,17 @@ function RowBadge({ envelope }: { envelope: EnvelopeWithData }) {
       </Badge>
     );
   }
-  if (envelope.availablePaise < 0) {
+  if (envelope.availableMinor < 0) {
     return (
       <Badge
         variant="secondary"
         className="shrink-0 bg-destructive/10 text-destructive"
       >
-        Over by {formatCurrency(-envelope.availablePaise)}
+        Over by {formatCurrency(-envelope.availableMinor)}
       </Badge>
     );
   }
-  if (envelope.availablePaise === 0 && envelope.spentPaise > 0) {
+  if (envelope.availableMinor === 0 && envelope.spentMinor > 0) {
     return (
       <Badge variant="secondary" className="shrink-0 text-muted-foreground">
         Spent in full
@@ -193,12 +193,12 @@ function AllocationEditor({
 
   function save() {
     if (draft === null || updateAllocation.isPending) return;
-    const amountInPaise = toPaise(draft);
-    if (Number.isNaN(amountInPaise) || amountInPaise < 0) {
+    const amountMinor = toMinor(draft);
+    if (Number.isNaN(amountMinor) || amountMinor < 0) {
       toast.add({ title: 'Enter an amount of zero or more' });
       return;
     }
-    if (amountInPaise === envelope.allocatedPaise) {
+    if (amountMinor === envelope.allocatedMinor) {
       setDraft(null);
       return;
     }
@@ -209,13 +209,13 @@ function AllocationEditor({
         envelopeId: envelope.id,
         month: monthNumber,
         year,
-        amountInPaise,
+        amountMinor,
       },
       {
         onSuccess: () => {
           toast.add({
             title: 'Allocation updated',
-            description: `${envelope.name} set to ${formatCurrency(amountInPaise)}.`,
+            description: `${envelope.name} set to ${formatCurrency(amountMinor)}.`,
           });
           setDraft(null);
         },
@@ -240,11 +240,11 @@ function AllocationEditor({
         <button
           id={inputId}
           type="button"
-          onClick={() => setDraft(String(envelope.allocatedPaise / 100))}
+          onClick={() => setDraft(fromMinor(envelope.allocatedMinor))}
           className="group flex items-center gap-1.5 rounded-md text-sm font-medium tabular-nums hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:ml-auto"
-          aria-label={`Budgeted ${formatCurrency(envelope.allocatedPaise)} for ${envelope.name}. Edit`}
+          aria-label={`Budgeted ${formatCurrency(envelope.allocatedMinor)} for ${envelope.name}. Edit`}
         >
-          {formatCurrency(envelope.allocatedPaise)}
+          {formatCurrency(envelope.allocatedMinor)}
           <PencilIcon className="size-3 text-muted-foreground opacity-60 group-hover:opacity-100" />
         </button>
       ) : (

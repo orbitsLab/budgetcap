@@ -23,14 +23,14 @@ import { formatPercent, percentOf } from '@/lib/percent';
  */
 export function EnvelopesSummary({
   sets,
-  incomePaise,
+  incomeMinor,
   selectedSetId,
   onSelectSet,
   onClearSet,
 }: {
   sets: EnvelopeSetWithEnvelopes[];
   /** This month's income; undefined while loading. */
-  incomePaise: number | undefined;
+  incomeMinor: number | undefined;
   selectedSetId: string | null;
   onSelectSet: (id: string) => void;
   onClearSet: () => void;
@@ -53,9 +53,9 @@ export function EnvelopesSummary({
   const allTotal = groups.reduce((sum, group) => sum + group.total, 0);
   const count = (key: 'active' | 'goals' | 'archived') =>
     shown.reduce((sum, group) => sum + group[key], 0);
-  const share = (paise: number) => percentOf(paise, allTotal);
+  const share = (minor: number) => percentOf(minor, allTotal);
 
-  const pill = incomePill(total, incomePaise);
+  const pill = incomePill(total, incomeMinor);
   const stats = [
     { label: 'Envelopes', value: count('active') },
     { label: 'Goals', value: count('goals') },
@@ -70,7 +70,7 @@ export function EnvelopesSummary({
             {selected ? selected.name : 'Monthly defaults'} · filled each month
           </>
         }
-        paise={total}
+        minor={total}
         onClear={selected ? onClearSet : undefined}
         pill={
           pill ? (
@@ -135,17 +135,17 @@ export function EnvelopesSummary({
 /** Pill comparing the defaults with this month's income; null without income. */
 function incomePill(
   total: number,
-  incomePaise: number | undefined,
+  incomeMinor: number | undefined,
 ): { text: string; over: boolean } | null {
-  if (!incomePaise) return null;
-  if (total > incomePaise) {
+  if (!incomeMinor) return null;
+  if (total > incomeMinor) {
     return {
-      text: `${formatCurrency(total - incomePaise)} more than this month's income`,
+      text: `${formatCurrency(total - incomeMinor)} more than this month's income`,
       over: true,
     };
   }
   return {
-    text: `${formatPercent(percentOf(total, incomePaise))} of this month's income`,
+    text: `${formatPercent(percentOf(total, incomeMinor))} of this month's income`,
     over: false,
   };
 }

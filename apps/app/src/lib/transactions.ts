@@ -1,12 +1,12 @@
 import type { ServerTransaction } from '@/hooks/use-server-transactions';
-import { formatCurrency, toPaise } from '@/lib/currency';
+import { formatCurrency, getLocale, toMinor } from '@/lib/currency';
 
 type TransactionLike = Pick<
   ServerTransaction,
   | 'type'
   | 'payee'
   | 'notes'
-  | 'amountInPaise'
+  | 'amountMinor'
   | 'isRecurring'
   | 'recurringParentId'
   | 'envelope'
@@ -55,7 +55,7 @@ export function signedAmount(transaction: TransactionLike): string {
       : transaction.type === 'EXPENSE'
         ? '−'
         : '';
-  return `${prefix}${formatCurrency(transaction.amountInPaise)}`;
+  return `${prefix}${formatCurrency(transaction.amountMinor)}`;
 }
 
 /** Where the money moved: `source → destination`, or the single envelope/account. */
@@ -75,26 +75,20 @@ export function transactionRoute(transaction: TransactionLike): string {
   );
 }
 
-const shortDate = new Intl.DateTimeFormat('en-IN', {
-  day: 'numeric',
-  month: 'short',
-});
-const fullDate = new Intl.DateTimeFormat('en-IN', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-});
-
 /** `16 Nov`, or `16 Nov 2026` with `withYear`. */
 export function formatTransactionDate(
   date: string | Date,
   withYear = false,
 ): string {
-  return (withYear ? fullDate : shortDate).format(new Date(date));
+  return new Date(date).toLocaleDateString(getLocale(), {
+    day: 'numeric',
+    month: 'short',
+    year: withYear ? 'numeric' : undefined,
+  });
 }
 
-/** Amount in paise when the typed value is positive, otherwise `null`. */
-export function transactionAmountInPaise(amount: string): number | null {
-  const paise = toPaise(amount);
-  return Number.isFinite(paise) && paise > 0 ? paise : null;
+/** Amount in minor units when the typed value is positive, otherwise `null`. */
+export function transactionAmountMinor(amount: string): number | null {
+  const minor = toMinor(amount);
+  return Number.isFinite(minor) && minor > 0 ? minor : null;
 }

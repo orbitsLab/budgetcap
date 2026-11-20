@@ -42,7 +42,14 @@ import {
   useUpdateEnvelope,
 } from '@/hooks/use-budget';
 import { useServerBudget } from '@/hooks/use-server-budget';
-import { formatCurrency, toPaise } from '@/lib/currency';
+import {
+  currencySymbol,
+  formatCurrency,
+  fromMinor,
+  getLocale,
+  quickAmounts,
+  toMinor,
+} from '@/lib/currency';
 import { toNoonIso } from '@/lib/dates';
 import { errorMessage } from '@/lib/errors';
 import { type GoalStatus, goalProgress, monthlyNeeded } from '@/lib/goals';
@@ -238,20 +245,20 @@ export function GoalsPageClient() {
         month={month}
         year={year}
         isPending={updateAllocation.isPending}
-        onAdd={(amountInPaise) => {
+        onAdd={(amountMinor) => {
           if (!funding) return;
           updateAllocation.mutate(
             {
               envelopeId: funding.id,
               month,
               year,
-              amountInPaise: funding.allocatedPaise + amountInPaise,
+              amountMinor: funding.allocatedMinor + amountMinor,
             },
             {
               onSuccess: () => {
                 toast.add({
                   title: 'Funds allocated',
-                  description: `${formatCurrency(amountInPaise)} added to ${funding.name}.`,
+                  description: `${formatCurrency(amountMinor)} added to ${funding.name}.`,
                 });
                 setFunding(null);
               },
@@ -286,9 +293,9 @@ function NewGoalDialog({
     envelopeSetId: string;
     name: string;
     isGoal: true;
-    goalAmountInPaise: number;
+    goalAmountMinor: number;
     goalDeadline: string | null;
-    initialAmountInPaise: number;
+    initialAmountMinor: number;
   }) => void;
 }) {
   return (
@@ -330,14 +337,14 @@ function NewGoalForm({
   const [deadline, setDeadline] = useState('');
   const [monthly, setMonthly] = useState('');
 
-  const targetInPaise = toPaise(target);
-  const monthlyInPaise = monthly.trim() === '' ? 0 : toPaise(monthly);
-  const suggested = monthlyNeeded(targetInPaise, deadline || null);
+  const targetMinor = toMinor(target);
+  const monthlyMinor = monthly.trim() === '' ? 0 : toMinor(monthly);
+  const suggested = monthlyNeeded(targetMinor, deadline || null);
   const valid =
     setId !== '' &&
     name.trim() !== '' &&
-    targetInPaise > 0 &&
-    !Number.isNaN(monthlyInPaise);
+    targetMinor > 0 &&
+    !Number.isNaN(monthlyMinor);
 
   return (
     <form
@@ -348,9 +355,9 @@ function NewGoalForm({
           envelopeSetId: setId,
           name: name.trim(),
           isGoal: true,
-          goalAmountInPaise: targetInPaise,
+          goalAmountMinor: targetMinor,
           goalDeadline: toDeadline(deadline),
-          initialAmountInPaise: monthlyInPaise,
+          initialAmountMinor: monthlyMinor,
         });
       }}
       className="space-y-4"
@@ -388,7 +395,7 @@ function NewGoalForm({
       </div>
 
       <div className="grid gap-2">
-        <Label htmlFor="goal-target">Target amount (₹)</Label>
+        <Label htmlFor="goal-target">Target amount ({currencySymbol()})</Label>
         <NumberInput
           id="goal-target"
           value={target}
@@ -401,6 +408,7 @@ function NewGoalForm({
       <div className="grid gap-2">
         <Label htmlFor="goal-deadline">Deadline (optional)</Label>
         <DatePicker
+          locale={getLocale()}
           id="goal-deadline"
           value={deadline}
           onChange={setDeadline}
@@ -412,7 +420,7 @@ function NewGoalForm({
         id="goal-monthly"
         value={monthly}
         onChange={setMonthly}
-        suggestedPaise={suggested}
+        suggestedMinor={suggested}
       />
 
       <DialogFooter>
@@ -438,9 +446,9 @@ function EditGoalDialog({
   isPending: boolean;
   onSave: (input: {
     name: string;
-    goalAmountInPaise: number;
+    goalAmountMinor: number;
     goalDeadline: string | null;
-    initialAmountInPaise: number;
+    initialAmountMinor: number;
   }) => void;
 }) {
   return (
@@ -476,29 +484,29 @@ function EditGoalForm({
   isPending: boolean;
   onSave: (input: {
     name: string;
-    goalAmountInPaise: number;
+    goalAmountMinor: number;
     goalDeadline: string | null;
-    initialAmountInPaise: number;
+    initialAmountMinor: number;
   }) => void;
   onCancel: () => void;
 }) {
   const [name, setName] = useState(goal.name);
   const [target, setTarget] = useState(
-    goal.goalAmountInPaise ? String(goal.goalAmountInPaise / 100) : '',
+    goal.goalAmountMinor ? fromMinor(goal.goalAmountMinor) : '',
   );
   const [deadline, setDeadline] = useState(dateInputValue(goal.goalDeadline));
   const [monthly, setMonthly] = useState(
-    goal.initialAmountInPaise ? String(goal.initialAmountInPaise / 100) : '',
+    goal.initialAmountMinor ? fromMinor(goal.initialAmountMinor) : '',
   );
 
-  const targetInPaise = toPaise(target);
-  const monthlyInPaise = monthly.trim() === '' ? 0 : toPaise(monthly);
+  const targetMinor = toMinor(target);
+  const monthlyMinor = monthly.trim() === '' ? 0 : toMinor(monthly);
   const suggested = monthlyNeeded(
-    targetInPaise - Math.max(goal.availablePaise, 0),
+    targetMinor - Math.max(goal.availableMinor, 0),
     deadline || null,
   );
   const valid =
-    name.trim() !== '' && targetInPaise > 0 && !Number.isNaN(monthlyInPaise);
+    name.trim() !== '' && targetMinor > 0 && !Number.isNaN(monthlyMinor);
 
   return (
     <form
@@ -507,9 +515,9 @@ function EditGoalForm({
         if (!valid) return;
         onSave({
           name: name.trim(),
-          goalAmountInPaise: targetInPaise,
+          goalAmountMinor: targetMinor,
           goalDeadline: toDeadline(deadline),
-          initialAmountInPaise: monthlyInPaise,
+          initialAmountMinor: monthlyMinor,
         });
       }}
       className="space-y-4"
@@ -525,7 +533,9 @@ function EditGoalForm({
       </div>
 
       <div className="grid gap-2">
-        <Label htmlFor="edit-goal-target">Target amount (₹)</Label>
+        <Label htmlFor="edit-goal-target">
+          Target amount ({currencySymbol()})
+        </Label>
         <NumberInput
           id="edit-goal-target"
           value={target}
@@ -537,6 +547,7 @@ function EditGoalForm({
       <div className="grid gap-2">
         <Label htmlFor="edit-goal-deadline">Deadline (optional)</Label>
         <DatePicker
+          locale={getLocale()}
           id="edit-goal-deadline"
           value={deadline}
           onChange={setDeadline}
@@ -548,7 +559,7 @@ function EditGoalForm({
         id="edit-goal-monthly"
         value={monthly}
         onChange={setMonthly}
-        suggestedPaise={suggested}
+        suggestedMinor={suggested}
       />
 
       <DialogFooter>
@@ -571,19 +582,19 @@ function MonthlyAmountField({
   id,
   value,
   onChange,
-  suggestedPaise,
+  suggestedMinor,
 }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
-  suggestedPaise: number | null;
+  suggestedMinor: number | null;
 }) {
   const suggestedValue =
-    suggestedPaise !== null ? String(suggestedPaise / 100) : null;
+    suggestedMinor !== null ? fromMinor(suggestedMinor) : null;
 
   return (
     <div className="grid gap-2">
-      <Label htmlFor={id}>Monthly amount (₹, optional)</Label>
+      <Label htmlFor={id}>Monthly amount ({currencySymbol()}, optional)</Label>
       <NumberInput
         id={id}
         value={value}
@@ -592,9 +603,9 @@ function MonthlyAmountField({
         aria-describedby={`${id}-hint`}
       />
       <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-        {suggestedPaise !== null && suggestedValue !== value ? (
+        {suggestedMinor !== null && suggestedValue !== value ? (
           <>
-            {formatCurrency(suggestedPaise)}/month makes the deadline.{' '}
+            {formatCurrency(suggestedMinor)}/month makes the deadline.{' '}
             <button
               type="button"
               className="rounded-sm font-medium text-accent-foreground underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
@@ -624,7 +635,7 @@ function AddFundsDialog({
   month: number;
   year: number;
   isPending: boolean;
-  onAdd: (amountInPaise: number) => void;
+  onAdd: (amountMinor: number) => void;
 }) {
   return (
     <Dialog open={goal !== null} onOpenChange={(open) => !open && onClose()}>
@@ -633,7 +644,7 @@ function AddFundsDialog({
           <DialogTitle>Add funds to {goal?.name}</DialogTitle>
           <DialogDescription>
             Adds to the allocation for{' '}
-            {new Date(year, month - 1).toLocaleDateString('en-IN', {
+            {new Date(year, month - 1).toLocaleDateString(getLocale(), {
               month: 'long',
               year: 'numeric',
             })}
@@ -663,29 +674,34 @@ function AddFundsForm({
 }: {
   goal: GoalEnvelope;
   isPending: boolean;
-  onAdd: (amountInPaise: number) => void;
+  onAdd: (amountMinor: number) => void;
   onCancel: () => void;
 }) {
   const [amount, setAmount] = useState('');
-  const amountInPaise = toPaise(amount);
-  const valid = amountInPaise > 0;
+  const amountMinor = toMinor(amount);
+  const valid = amountMinor > 0;
   const remaining =
-    (goal.goalAmountInPaise ?? 0) - Math.max(goal.availablePaise, 0);
+    (goal.goalAmountMinor ?? 0) - Math.max(goal.availableMinor, 0);
 
-  // Quick amounts: round figures, the monthly default and what is left.
-  const quickAmounts = [
-    { label: formatCurrency(1_000_00), paise: 1_000_00 },
-    { label: formatCurrency(5_000_00), paise: 5_000_00 },
-    ...(goal.initialAmountInPaise > 0
+  // Quick amounts: the two largest round figures, the monthly default and
+  // what is left.
+  const quickPicks = [
+    ...quickAmounts()
+      .slice(-2)
+      .map((amount) => ({
+        label: formatCurrency(toMinor(amount)),
+        minor: toMinor(amount),
+      })),
+    ...(goal.initialAmountMinor > 0
       ? [
           {
-            label: `Monthly ${formatCurrency(goal.initialAmountInPaise)}`,
-            paise: goal.initialAmountInPaise,
+            label: `Monthly ${formatCurrency(goal.initialAmountMinor)}`,
+            minor: goal.initialAmountMinor,
           },
         ]
       : []),
     ...(remaining > 0
-      ? [{ label: `The rest ${formatCurrency(remaining)}`, paise: remaining }]
+      ? [{ label: `The rest ${formatCurrency(remaining)}`, minor: remaining }]
       : []),
   ];
 
@@ -694,12 +710,12 @@ function AddFundsForm({
       onSubmit={(e) => {
         e.preventDefault();
         if (!valid) return;
-        onAdd(amountInPaise);
+        onAdd(amountMinor);
       }}
       className="space-y-4"
     >
       <div className="grid gap-2">
-        <Label htmlFor="goal-funds">Amount (₹)</Label>
+        <Label htmlFor="goal-funds">Amount ({currencySymbol()})</Label>
         <NumberInput
           id="goal-funds"
           value={amount}
@@ -709,15 +725,15 @@ function AddFundsForm({
           required
         />
         <div className="flex flex-wrap gap-1.5">
-          {quickAmounts.map((quick) => (
+          {quickPicks.map((quick) => (
             <Button
               key={quick.label}
               type="button"
               variant="outline"
               size="xs"
-              aria-pressed={amountInPaise === quick.paise}
+              aria-pressed={amountMinor === quick.minor}
               className="tabular-nums aria-pressed:border-primary aria-pressed:bg-primary/10"
-              onClick={() => setAmount(String(quick.paise / 100))}
+              onClick={() => setAmount(fromMinor(quick.minor))}
             >
               {quick.label}
             </Button>

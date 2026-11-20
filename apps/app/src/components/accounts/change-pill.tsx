@@ -3,8 +3,8 @@ import { cn } from '@budgetcap/ui/lib/utils';
 import { formatCurrency } from '@/lib/currency';
 
 /** This month's net change as a small pill: green up, red down, grey flat. */
-export function ChangePill({ paise }: { paise: number }) {
-  if (paise === 0) {
+export function ChangePill({ minor }: { minor: number }) {
+  if (minor === 0) {
     return (
       <span className="inline-flex h-6 items-center rounded-full bg-muted px-2.5 text-xs text-muted-foreground">
         No change this month
@@ -12,7 +12,7 @@ export function ChangePill({ paise }: { paise: number }) {
     );
   }
 
-  const up = paise > 0;
+  const up = minor > 0;
   const Icon = up ? ArrowUpRightIcon : ArrowDownRightIcon;
   return (
     <span
@@ -25,7 +25,7 @@ export function ChangePill({ paise }: { paise: number }) {
     >
       <Icon className="size-3.5" aria-hidden="true" />
       <span className="sr-only">{up ? 'Up' : 'Down'}</span>
-      {formatCurrency(Math.abs(paise))}
+      {formatCurrency(Math.abs(minor))}
       <span className="font-normal opacity-80">this month</span>
     </span>
   );

@@ -125,10 +125,10 @@ export function GoalCard({
         <div className="flex items-end justify-between gap-3">
           <p className="min-w-0 tabular-nums">
             <span className="text-3xl font-semibold tracking-tight">
-              {formatCurrency(progress.savedPaise)}
+              {formatCurrency(progress.savedMinor)}
             </span>
             <span className="ml-1.5 text-sm text-muted-foreground">
-              of {formatCurrency(progress.targetPaise)}
+              of {formatCurrency(progress.targetMinor)}
             </span>
           </p>
           <span className="shrink-0 pb-1 text-sm font-medium tabular-nums text-muted-foreground">
@@ -146,7 +146,7 @@ export function GoalCard({
         <div className="space-y-0.5">
           <dt className="text-xs text-muted-foreground">Still to go</dt>
           <dd className="font-medium tabular-nums">
-            {formatCurrency(progress.remainingPaise)}
+            {formatCurrency(progress.remainingMinor)}
           </dd>
         </div>
         <div className="space-y-0.5 border-l border-border/60 pl-4">

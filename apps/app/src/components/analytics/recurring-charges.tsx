@@ -46,15 +46,15 @@ function dueLabel(days: number, date: Date): string {
 
 /**
  * Recurring expenses ordered by when they next run, with their monthly
- * total and share of `monthlyIncomePaise`. Recurring income is summed below.
+ * total and share of `monthlyIncomeMinor`. Recurring income is summed below.
  */
 export function RecurringCharges({
   transactions,
-  monthlyIncomePaise,
+  monthlyIncomeMinor,
   isPending,
 }: {
   transactions: ServerTransaction[] | null | undefined;
-  monthlyIncomePaise: number;
+  monthlyIncomeMinor: number;
   isPending: boolean;
 }) {
   const { charges, chargesTotal, incomeTotal } = useMemo(() => {
@@ -77,7 +77,7 @@ export function RecurringCharges({
       .sort((a, b) => a.days - b.days);
 
     const sum = (list: ServerTransaction[]) =>
-      list.reduce((total, transaction) => total + transaction.amountInPaise, 0);
+      list.reduce((total, transaction) => total + transaction.amountMinor, 0);
 
     return {
       charges: items,
@@ -89,7 +89,7 @@ export function RecurringCharges({
   }, [transactions]);
 
   const share =
-    monthlyIncomePaise > 0 ? percentOf(chargesTotal, monthlyIncomePaise) : null;
+    monthlyIncomeMinor > 0 ? percentOf(chargesTotal, monthlyIncomeMinor) : null;
 
   return (
     <Card className="h-full">
@@ -144,7 +144,7 @@ export function RecurringCharges({
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-0.5">
                       <span className="tabular-nums">
-                        {formatCurrency(transaction.amountInPaise)}
+                        {formatCurrency(transaction.amountMinor)}
                       </span>
                       {days <= 7 ? (
                         <Badge

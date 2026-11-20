@@ -8,7 +8,7 @@ import { queryKeys } from '@/lib/query-keys';
 export interface ReportTransaction {
   id: string;
   type: 'INCOME' | 'EXPENSE' | 'TRANSFER';
-  amountInPaise: number;
+  amountMinor: number;
   date: string;
   envelopeId: string | null;
   toEnvelopeId: string | null;
@@ -23,7 +23,7 @@ export interface ReportEnvelope {
   envelopeSetId: string;
   name: string;
   isGoal: boolean;
-  goalAmountInPaise: number | null;
+  goalAmountMinor: number | null;
   goalDeadline: string | null;
 }
 
@@ -34,8 +34,8 @@ export interface ReportsPayload {
     id: string;
     name: string;
     type: 'CHECKING' | 'SAVINGS' | 'CASH';
-    openingBalanceInPaise: number;
-    balanceInPaise: number;
+    openingBalanceMinor: number;
+    balanceMinor: number;
   }>;
   envelopeSets: Array<{
     id: string;
@@ -49,7 +49,7 @@ export interface ReportsPayload {
     envelopeId: string;
     month: number;
     year: number;
-    amountInPaise: number;
+    amountMinor: number;
   }>;
   transactions: ReportTransaction[];
 }

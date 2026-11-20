@@ -11,8 +11,8 @@ export interface ServerAccount {
   householdId: string;
   name: string;
   type: 'CHECKING' | 'SAVINGS' | 'CASH';
-  openingBalanceInPaise: number;
-  balanceInPaise: number;
+  openingBalanceMinor: number;
+  balanceMinor: number;
   isDefault: boolean;
   position: number;
 }
@@ -35,7 +35,7 @@ export function useCreateServerAccount() {
     mutationFn: async (payload: {
       name: string;
       type: 'CHECKING' | 'SAVINGS' | 'CASH';
-      openingBalanceInPaise: number;
+      openingBalanceMinor: number;
     }) => {
       const householdId = getActiveHouseholdId();
       if (!householdId) {
@@ -71,7 +71,7 @@ export function useUpdateServerAccount() {
       id: string;
       name?: string;
       type?: ServerAccount['type'];
-      openingBalanceInPaise?: number;
+      openingBalanceMinor?: number;
     }) => api.patch(`/api/accounts/${id}`, body),
     onSuccess: () => invalidateAccountData(qc),
   });

@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ReportsPayload } from '@/hooks/use-server-reports';
-import { formatCurrency } from '@/lib/currency';
+import { formatCurrency, getLocale } from '@/lib/currency';
 import {
   currentMonthKey,
   formatMonthKey,
@@ -33,12 +33,12 @@ type HeatmapDay = {
   label: string;
 };
 
-const dayLabel = new Intl.DateTimeFormat('en-IN', {
+const dayLabelStyle: Intl.DateTimeFormatOptions = {
   weekday: 'short',
   day: 'numeric',
   month: 'short',
   year: 'numeric',
-});
+};
 
 function dateKey(date: Date): string {
   return [
@@ -104,7 +104,7 @@ export function SpendingHeatmap({
     for (const transaction of reports?.transactions ?? []) {
       if (transaction.type !== 'EXPENSE') continue;
       const key = transaction.date.slice(0, 10);
-      byDay.set(key, (byDay.get(key) ?? 0) + transaction.amountInPaise);
+      byDay.set(key, (byDay.get(key) ?? 0) + transaction.amountMinor);
     }
     return byDay;
   }, [reports]);
@@ -132,7 +132,7 @@ export function SpendingHeatmap({
         date: new Date(date),
         amount: inRange ? (totals.get(key) ?? 0) : 0,
         inRange,
-        label: dayLabel.format(date),
+        label: date.toLocaleDateString(getLocale(), dayLabelStyle),
       });
     }
 

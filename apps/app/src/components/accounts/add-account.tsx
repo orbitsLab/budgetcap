@@ -28,7 +28,7 @@ import {
   useUpdateServerAccount,
 } from '@/hooks/use-server-accounts';
 import { accountTypes } from '@/lib/account-types';
-import { toPaise } from '@/lib/currency';
+import { currencySymbol, fromMinor, toMinor } from '@/lib/currency';
 
 /** Header button that opens the add-account dialog. */
 export function AddAccount() {
@@ -89,7 +89,7 @@ function AccountForm({
     account?.type ?? 'CHECKING',
   );
   const [openingBalance, setOpeningBalance] = useState(
-    account ? (account.openingBalanceInPaise / 100).toFixed(2) : '0',
+    account ? fromMinor(account.openingBalanceMinor) : '0',
   );
   const createAccount = useCreateServerAccount();
   const updateAccount = useUpdateServerAccount();
@@ -97,9 +97,9 @@ function AccountForm({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const openingBalanceInPaise = toPaise(openingBalance);
+    const openingBalanceMinor = toMinor(openingBalance);
 
-    if (!name.trim() || Number.isNaN(openingBalanceInPaise)) {
+    if (!name.trim() || Number.isNaN(openingBalanceMinor)) {
       toast.add({
         title: 'Check the account details',
         description: 'Enter a name and a valid opening balance.',
@@ -107,7 +107,7 @@ function AccountForm({
       return;
     }
 
-    const payload = { name: name.trim(), type, openingBalanceInPaise };
+    const payload = { name: name.trim(), type, openingBalanceMinor };
     const callbacks = {
       onSuccess: () => {
         toast.add({ title: account ? 'Account updated' : 'Account added' });
@@ -165,7 +165,9 @@ function AccountForm({
       </div>
 
       <div className="grid gap-2">
-        <Label htmlFor="opening-balance">Opening balance (₹)</Label>
+        <Label htmlFor="opening-balance">
+          Opening balance ({currencySymbol()})
+        </Label>
         <NumberInput
           id="opening-balance"
           value={openingBalance}

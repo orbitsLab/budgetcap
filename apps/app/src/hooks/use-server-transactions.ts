@@ -20,7 +20,7 @@ export interface ServerTransaction {
   toAccountId: string | null;
   date: string;
   type: 'INCOME' | 'EXPENSE' | 'TRANSFER';
-  amountInPaise: number;
+  amountMinor: number;
   payee: string | null;
   notes: string | null;
   isRecurring: boolean;
@@ -49,7 +49,7 @@ export interface TransactionPayload {
   toAccountId?: string | null;
   date: string;
   type: 'INCOME' | 'EXPENSE' | 'TRANSFER';
-  amountInPaise: number;
+  amountMinor: number;
   payee?: string | null;
   notes?: string | null;
   isRecurring?: boolean;

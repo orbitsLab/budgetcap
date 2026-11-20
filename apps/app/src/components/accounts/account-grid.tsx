@@ -62,7 +62,7 @@ export function AccountCard({
     accountTypes[0];
   const TypeIcon = type.icon;
   const href = `/transactions?account=${account.id}`;
-  const negative = account.balanceInPaise < 0;
+  const negative = account.balanceMinor < 0;
   const hasTransactions = (activity?.count ?? 0) > 0;
 
   return (
@@ -157,13 +157,11 @@ export function AccountCard({
             negative && 'text-destructive',
           )}
         >
-          {formatCurrency(account.balanceInPaise)}
+          {formatCurrency(account.balanceMinor)}
         </p>
         <div className="flex flex-wrap items-center gap-1.5">
           {activity ? (
-            <ChangePill
-              paise={activity.monthInPaise - activity.monthOutPaise}
-            />
+            <ChangePill minor={activity.monthMinor - activity.monthOutMinor} />
           ) : (
             <Skeleton className="h-6 w-36 rounded-full" />
           )}
@@ -226,13 +224,13 @@ function ActivityDetails({
         <div className="space-y-0.5">
           <dt className="text-xs text-muted-foreground">In this month</dt>
           <dd className="font-medium tabular-nums">
-            {activity ? formatCurrency(activity.monthInPaise) : '—'}
+            {activity ? formatCurrency(activity.monthMinor) : '—'}
           </dd>
         </div>
         <div className="space-y-0.5 border-l border-border/60 pl-4">
           <dt className="text-xs text-muted-foreground">Out this month</dt>
           <dd className="font-medium tabular-nums">
-            {activity ? formatCurrency(activity.monthOutPaise) : '—'}
+            {activity ? formatCurrency(activity.monthOutMinor) : '—'}
           </dd>
         </div>
       </dl>

@@ -34,7 +34,7 @@ export function BudgetSetCard({
 }) {
   const totals = setTotals(set);
   const overspent = set.envelopes.filter(
-    (envelope) => envelope.availablePaise < 0,
+    (envelope) => envelope.availableMinor < 0,
   ).length;
 
   return (
@@ -93,7 +93,7 @@ export function BudgetSetCard({
                   envelope={envelope}
                   month={month}
                   previousMonth={previousMonth}
-                  lastMonthSpentPaise={lastMonthSpent.get(envelope.id)}
+                  lastMonthSpentMinor={lastMonthSpent.get(envelope.id)}
                   onCover={() => onCover(envelope)}
                 />
               ))}

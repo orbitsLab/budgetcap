@@ -2,6 +2,7 @@ import type {
   ReportsPayload,
   ReportTransaction,
 } from '@/hooks/use-server-reports';
+import { getLocale } from '@/lib/currency';
 
 export interface MonthlyCashFlow {
   key: string;
@@ -23,7 +24,7 @@ export function buildMonthlyCashFlow(
     date.setMonth(date.getMonth() - (count - 1 - index));
     return {
       key: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`,
-      label: date.toLocaleDateString('en-IN', { month: 'short' }),
+      label: date.toLocaleDateString(getLocale(), { month: 'short' }),
       income: 0,
       spending: 0,
     };
@@ -44,23 +45,23 @@ export function buildMonthlyCashFlow(
 }
 
 /**
- * Total income and expense amounts in paise; transfers count toward neither.
+ * Total income and expense amounts in minor units; transfers count toward neither.
  */
 export function sumIncomeAndSpending(
-  transactions: Pick<ReportTransaction, 'type' | 'amountInPaise'>[],
+  transactions: Pick<ReportTransaction, 'type' | 'amountMinor'>[],
 ): { income: number; spending: number } {
   let income = 0;
   let spending = 0;
   for (const transaction of transactions) {
-    if (transaction.type === 'INCOME') income += transaction.amountInPaise;
+    if (transaction.type === 'INCOME') income += transaction.amountMinor;
     else if (transaction.type === 'EXPENSE')
-      spending += transaction.amountInPaise;
+      spending += transaction.amountMinor;
   }
   return { income, spending };
 }
 
 /**
- * Expense totals in paise per envelope id for one `YYYY-MM` month;
+ * Expense totals in minor units per envelope id for one `YYYY-MM` month;
  * uncategorised expenses are keyed by `null`.
  */
 export function spendingByEnvelope(
@@ -76,7 +77,7 @@ export function spendingByEnvelope(
       continue;
     }
     const key = transaction.envelopeId;
-    totals.set(key, (totals.get(key) ?? 0) + transaction.amountInPaise);
+    totals.set(key, (totals.get(key) ?? 0) + transaction.amountMinor);
   }
   return totals;
 }

@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useActiveHouseholdId } from '@/hooks/use-active-household';
 import { api } from '@/lib/api';
+import type { Currency } from '@/lib/currency';
 import { queryKeys } from '@/lib/query-keys';
 
 export type HouseholdRole = 'OWNER' | 'MEMBER';
@@ -11,6 +12,8 @@ export interface Household {
   id: string;
   name: string;
   ownerId: string;
+  /** Currency every amount is recorded in; null until one is chosen. */
+  currency: Currency | null;
   role: HouseholdRole;
   memberCount: number;
 }
@@ -56,6 +59,23 @@ export function useRenameHousehold() {
       householdId: string;
       name: string;
     }) => api.patch(`/api/households/${householdId}`, { name }),
+    onSuccess: () =>
+      qc.invalidateQueries({ queryKey: queryKeys.households.all() }),
+  });
+}
+
+/** Sets the household's currency. The server accepts this only once. */
+export function useSetHouseholdCurrency() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      householdId,
+      currency,
+    }: {
+      householdId: string;
+      currency: Currency;
+    }) => api.patch(`/api/households/${householdId}`, { currency }),
     onSuccess: () =>
       qc.invalidateQueries({ queryKey: queryKeys.households.all() }),
   });

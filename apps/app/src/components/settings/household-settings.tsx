@@ -11,6 +11,13 @@ import {
 } from '@budgetcap/ui/components/card';
 import { Input } from '@budgetcap/ui/components/input';
 import { Label } from '@budgetcap/ui/components/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@budgetcap/ui/components/select';
 import { Skeleton } from '@budgetcap/ui/components/skeleton';
 import { toast } from '@budgetcap/ui/components/toast';
 import { UserMinusIcon } from '@budgetcap/ui/icons';
@@ -26,13 +33,16 @@ import {
   useHouseholdMembers,
   useRemoveHouseholdMember,
   useRenameHousehold,
+  useSetHouseholdCurrency,
 } from '@/hooks/use-household';
 import { getStoredUser } from '@/lib/auth-client';
+import { type Currency, currencies, DEFAULT_CURRENCY } from '@/lib/currency';
 import { errorMessage } from '@/lib/errors';
 
 /**
- * Household name and members. Owners can rename the household and add or
- * remove members; everyone else sees a read-only list.
+ * Household name, currency and members. Owners can rename the household, pick
+ * a currency once if none is set, and add or remove members; everyone else
+ * sees a read-only view.
  */
 export function HouseholdSettings() {
   const householdQuery = useHousehold();
@@ -93,7 +103,12 @@ function HouseholdDetails({
   const renameHousehold = useRenameHousehold();
   const addMember = useAddHouseholdMember();
   const removeMember = useRemoveHouseholdMember();
+  const setHouseholdCurrency = useSetHouseholdCurrency();
   const [name, setName] = useState(household.name);
+  const [currency, setCurrency] = useState<Currency>(DEFAULT_CURRENCY);
+  const [confirmingCurrency, setConfirmingCurrency] = useState(false);
+  const currencyLabel = (value: Currency) =>
+    currencies.find((option) => option.value === value)?.label ?? value;
   const [email, setEmail] = useState('');
   const [removing, setRemoving] = useState<HouseholdMember | null>(null);
 
@@ -109,6 +124,23 @@ function HouseholdDetails({
         onError: (error) =>
           toast.add({
             title: 'Could not rename the household',
+            description: errorMessage(error),
+          }),
+      },
+    );
+  }
+
+  function handleSetCurrency() {
+    setHouseholdCurrency.mutate(
+      { householdId: household.id, currency },
+      {
+        onSuccess: () => {
+          toast.add({ title: 'Currency set' });
+          setConfirmingCurrency(false);
+        },
+        onError: (error) =>
+          toast.add({
+            title: 'Could not set the currency',
             description: errorMessage(error),
           }),
       },
@@ -168,6 +200,58 @@ function HouseholdDetails({
           </div>
         </form>
       )}
+
+      <div className="space-y-2">
+        <h3 className="text-sm font-medium">Currency</h3>
+        {household.currency ? (
+          <>
+            <p className="text-sm">{currencyLabel(household.currency)}</p>
+            <p className="text-xs text-muted-foreground">
+              Every amount in this household uses it. It can&apos;t be changed.
+            </p>
+          </>
+        ) : isOwner ? (
+          <>
+            <div className="flex gap-2">
+              <Select
+                value={currency}
+                items={currencies}
+                onValueChange={(value) => {
+                  if (value) setCurrency(value as Currency);
+                }}
+              >
+                <SelectTrigger aria-label="Currency" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {currencies.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                type="button"
+                variant="outline"
+                className="shrink-0 text-accent-foreground hover:bg-primary/10 hover:text-accent-foreground"
+                onClick={() => setConfirmingCurrency(true)}
+              >
+                Set currency
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              No currency is set yet, so amounts show in{' '}
+              {currencyLabel(DEFAULT_CURRENCY)}. Once set, it can&apos;t be
+              changed.
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Not set yet. An owner can choose it.
+          </p>
+        )}
+      </div>
 
       <div className="space-y-2">
         <h3 className="text-sm font-medium">
@@ -255,6 +339,16 @@ function HouseholdDetails({
           </p>
         </form>
       )}
+
+      <ConfirmDialog
+        open={confirmingCurrency}
+        onOpenChange={setConfirmingCurrency}
+        title={`Use ${currencyLabel(currency)}?`}
+        description="Every amount in this household will be recorded in this currency. You can't change it later, and existing amounts are not converted."
+        confirmLabel="Set currency"
+        isPending={setHouseholdCurrency.isPending}
+        onConfirm={handleSetCurrency}
+      />
 
       <ConfirmDialog
         open={removing !== null}

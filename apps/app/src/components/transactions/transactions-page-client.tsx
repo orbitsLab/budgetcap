@@ -31,7 +31,12 @@ import {
   useServerTransactions,
   useUpdateTransaction,
 } from '@/hooks/use-server-transactions';
-import { formatCurrency } from '@/lib/currency';
+import {
+  currencySymbol,
+  formatCurrency,
+  fromMinor,
+  getCurrency,
+} from '@/lib/currency';
 import { formatMonthKey, isMonthKey, type MonthKey } from '@/lib/dates';
 import { errorMessage } from '@/lib/errors';
 import { formatTransactionDate, transactionTitle } from '@/lib/transactions';
@@ -73,11 +78,14 @@ function matchesSearch(
   const query = rawQuery.trim().toLowerCase();
   if (!query) return true;
 
-  // A number such as `1499` or `₹1,499.00` also matches amounts.
-  const amountQuery = query.replace(/[₹,\s]/g, '');
+  // A number such as `1499` or `1,499.00`, with or without the currency
+  // symbol, also matches amounts.
+  const amountQuery = query
+    .replaceAll(currencySymbol().toLowerCase(), '')
+    .replace(/[,\s]/g, '');
   if (
-    /^\d+(\.\d{0,2})?$/.test(amountQuery) &&
-    (transaction.amountInPaise / 100).toFixed(2).startsWith(amountQuery)
+    /^\d+(\.\d*)?$/.test(amountQuery) &&
+    fromMinor(transaction.amountMinor).startsWith(amountQuery)
   ) {
     return true;
   }
@@ -208,7 +216,7 @@ function useBulkActions({
         updateTransaction.mutateAsync({
           id: transaction.id,
           type: transaction.type,
-          amountInPaise: transaction.amountInPaise,
+          amountMinor: transaction.amountMinor,
           date: transaction.date,
           payee: transaction.payee,
           notes: transaction.notes,
@@ -365,7 +373,7 @@ export function TransactionsPageClient() {
       onSuccess: () => {
         toast.add({
           title: 'Transaction deleted',
-          description: `${transactionTitle(target)} · ${formatCurrency(target.amountInPaise)}`,
+          description: `${transactionTitle(target)} · ${formatCurrency(target.amountMinor)}`,
         });
         setDeleting(null);
         setExpandedId(null);
@@ -408,7 +416,7 @@ export function TransactionsPageClient() {
       'Date',
       'Payee',
       'Type',
-      'Amount (INR)',
+      `Amount (${getCurrency()})`,
       'Envelope',
       'Account',
       'Notes',
@@ -419,7 +427,7 @@ export function TransactionsPageClient() {
         csvCell(transaction.date.slice(0, 10)),
         csvCell(transaction.payee),
         csvCell(transaction.type),
-        csvCell((transaction.amountInPaise / 100).toFixed(2)),
+        csvCell(fromMinor(transaction.amountMinor)),
         csvCell(
           transaction.envelope?.name ?? transaction.toEnvelope?.name ?? null,
         ),
@@ -553,7 +561,7 @@ export function TransactionsPageClient() {
         title="Delete this transaction?"
         description={
           deleting
-            ? `${transactionTitle(deleting)} for ${formatCurrency(deleting.amountInPaise)} will be removed, and balances and the budget will update. This cannot be undone.`
+            ? `${transactionTitle(deleting)} for ${formatCurrency(deleting.amountMinor)} will be removed, and balances and the budget will update. This cannot be undone.`
             : ''
         }
         confirmLabel="Delete transaction"

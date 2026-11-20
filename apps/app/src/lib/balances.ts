@@ -7,20 +7,20 @@ export interface MonthBalance {
   balance: number;
 }
 
-/** How much a transaction changes one account's balance, in paise. */
+/** How much a transaction changes one account's balance, in minor units. */
 function balanceEffect(
   transaction: ServerTransaction,
   accountId: string,
 ): number {
   if (transaction.type === 'INCOME' && transaction.accountId === accountId) {
-    return transaction.amountInPaise;
+    return transaction.amountMinor;
   }
   if (transaction.type === 'EXPENSE' && transaction.accountId === accountId) {
-    return -transaction.amountInPaise;
+    return -transaction.amountMinor;
   }
   if (transaction.type === 'TRANSFER') {
-    if (transaction.accountId === accountId) return -transaction.amountInPaise;
-    if (transaction.toAccountId === accountId) return transaction.amountInPaise;
+    if (transaction.accountId === accountId) return -transaction.amountMinor;
+    if (transaction.toAccountId === accountId) return transaction.amountMinor;
   }
   return 0;
 }
@@ -31,7 +31,7 @@ function balanceEffect(
  * always ends on the figure the account shows.
  */
 export function monthEndBalances(
-  account: Pick<ServerAccount, 'id' | 'balanceInPaise'>,
+  account: Pick<ServerAccount, 'id' | 'balanceMinor'>,
   transactions: ServerTransaction[],
   count = 6,
 ): MonthBalance[] {
@@ -50,7 +50,7 @@ export function monthEndBalances(
   }
 
   const balances: MonthBalance[] = [];
-  let balance = account.balanceInPaise;
+  let balance = account.balanceMinor;
   for (let index = months.length - 1; index >= 0; index -= 1) {
     const month = months[index];
     balances.unshift({ month, balance });
@@ -61,9 +61,9 @@ export function monthEndBalances(
 
 export interface AccountActivity {
   /** Money into the account this month: income and transfers in. */
-  monthInPaise: number;
+  monthMinor: number;
   /** Money out of the account this month: expenses and transfers out. */
-  monthOutPaise: number;
+  monthOutMinor: number;
   /** Date of the most recent transaction, or null when there are none. */
   lastDate: string | null;
   /** Every transaction that touches the account. */
@@ -78,8 +78,8 @@ export function accountActivity(
   const thisMonth = currentMonthKey();
   const now = new Date().toISOString();
   const activity: AccountActivity = {
-    monthInPaise: 0,
-    monthOutPaise: 0,
+    monthMinor: 0,
+    monthOutMinor: 0,
     lastDate: null,
     count: 0,
   };
@@ -96,8 +96,8 @@ export function accountActivity(
       activity.lastDate = transaction.date;
     }
     if (!transaction.date.startsWith(thisMonth)) continue;
-    if (effect > 0) activity.monthInPaise += effect;
-    else activity.monthOutPaise -= effect;
+    if (effect > 0) activity.monthMinor += effect;
+    else activity.monthOutMinor -= effect;
   }
   return activity;
 }

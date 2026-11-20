@@ -20,7 +20,7 @@ export function StatGrid({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Labelled headline figure. A number is an amount in paise, formatted as
+ * Labelled headline figure. A number is an amount in minor units, formatted as
  * currency and counted up or down when it changes. `negative` renders the
  * value in the destructive colour; `hint` adds a short line under it.
  */
@@ -45,7 +45,7 @@ export function StatCard({
             negative && 'text-destructive',
           )}
         >
-          <CountingAmount paise={value} />
+          <CountingAmount minor={value} />
         </p>
         {hint && (
           <p className="mt-1 text-xs text-pretty text-muted-foreground">
@@ -66,18 +66,18 @@ export function StatCardSkeleton() {
  * Currency amount that animates from its previous value to the new one, or
  * jumps straight there when the user prefers reduced motion.
  */
-export function CountingAmount({ paise }: { paise: number }) {
+export function CountingAmount({ minor }: { minor: number }) {
   const reduceMotion = useReducedMotion();
-  const [shown, setShown] = useState(paise);
-  const shownRef = useRef(paise);
+  const [shown, setShown] = useState(minor);
+  const shownRef = useRef(minor);
 
   useEffect(() => {
-    if (reduceMotion || shownRef.current === paise) {
-      shownRef.current = paise;
-      setShown(paise);
+    if (reduceMotion || shownRef.current === minor) {
+      shownRef.current = minor;
+      setShown(minor);
       return;
     }
-    const controls = animate(shownRef.current, paise, {
+    const controls = animate(shownRef.current, minor, {
       duration: 0.45,
       ease: 'easeOut',
       onUpdate: (latest) => {
@@ -86,7 +86,7 @@ export function CountingAmount({ paise }: { paise: number }) {
       },
     });
     return () => controls.stop();
-  }, [paise, reduceMotion]);
+  }, [minor, reduceMotion]);
 
   return formatCurrency(shown);
 }

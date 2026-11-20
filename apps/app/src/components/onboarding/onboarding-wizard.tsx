@@ -11,6 +11,13 @@ import {
 import { Input } from '@budgetcap/ui/components/input';
 import { Label } from '@budgetcap/ui/components/label';
 import { NumberInput } from '@budgetcap/ui/components/number-input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@budgetcap/ui/components/select';
 import { toast } from '@budgetcap/ui/components/toast';
 import {
   ArrowRight,
@@ -26,6 +33,7 @@ import {
   Wallet,
 } from '@budgetcap/ui/icons';
 import { cn } from '@budgetcap/ui/lib/utils';
+import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -42,7 +50,16 @@ import {
 } from '@/hooks/use-server-accounts';
 import { api } from '@/lib/api';
 import { getStoredUser, setOnboardingCompleted } from '@/lib/auth-client';
-import { formatCurrency, toPaise } from '@/lib/currency';
+import {
+  type Currency,
+  currencies,
+  currencySymbol,
+  DEFAULT_CURRENCY,
+  formatCurrency,
+  setCurrency,
+  toMinor,
+} from '@/lib/currency';
+import { queryKeys } from '@/lib/query-keys';
 
 /** Server records created so far, so a retry after a failure skips them. */
 interface CreatedRecords {
@@ -56,47 +73,76 @@ interface CreatedRecords {
 interface PresetEnvelope {
   id: string;
   name: string;
-  /** Typed rupee amount, kept as text so partial decimals like `12.` survive. */
+  /** Typed amount in whole currency units, kept as text so partial decimals like `12.` survive. */
   targetAmount: string;
   category: string;
 }
 
-const defaultPresets: PresetEnvelope[] = [
-  { id: '1', name: 'Groceries', targetAmount: '8000', category: 'Food' },
+/** Starter envelopes with a sensible monthly amount, in whole units, per currency. */
+const presetEnvelopes: {
+  id: string;
+  name: string;
+  category: string;
+  amounts: Record<Currency, string>;
+}[] = [
+  {
+    id: '1',
+    name: 'Groceries',
+    category: 'Food',
+    amounts: { INR: '8000', USD: '600', EUR: '500', GBP: '450' },
+  },
   {
     id: '2',
     name: 'Housing & Rent',
-    targetAmount: '20000',
     category: 'Housing',
+    amounts: { INR: '20000', USD: '1500', EUR: '1200', GBP: '1100' },
   },
   {
     id: '3',
     name: 'Utilities & Bills',
-    targetAmount: '4000',
     category: 'Bills',
+    amounts: { INR: '4000', USD: '250', EUR: '200', GBP: '200' },
   },
   {
     id: '4',
     name: 'Transportation & Fuel',
-    targetAmount: '3000',
     category: 'Transport',
+    amounts: { INR: '3000', USD: '200', EUR: '150', GBP: '150' },
   },
   {
     id: '5',
     name: 'Dining Out & Leisure',
-    targetAmount: '3000',
     category: 'Lifestyle',
+    amounts: { INR: '3000', USD: '200', EUR: '150', GBP: '150' },
   },
   {
     id: '6',
     name: 'Emergency & Savings',
-    targetAmount: '5000',
     category: 'Savings',
+    amounts: { INR: '5000', USD: '400', EUR: '300', GBP: '300' },
   },
 ];
 
+/** Default amount for a custom envelope and the balance hint, per currency. */
+const starterAmounts: Record<Currency, { envelope: string; balance: string }> =
+  {
+    INR: { envelope: '2000', balance: '35000' },
+    USD: { envelope: '100', balance: '3500' },
+    EUR: { envelope: '100', balance: '3000' },
+    GBP: { envelope: '100', balance: '2800' },
+  };
+
+/** The starter envelopes with their amounts in one currency. */
+function presetsFor(currency: Currency): PresetEnvelope[] {
+  return presetEnvelopes.map(({ amounts, ...preset }) => ({
+    ...preset,
+    targetAmount: amounts[currency],
+  }));
+}
+
 export function OnboardingWizard() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const householdId = useActiveHouseholdId();
   const accountsQuery = useServerAccounts();
   const householdQuery = useHousehold();
@@ -112,6 +158,14 @@ export function OnboardingWizard() {
   // Step 1: Household
   const [householdName, setHouseholdName] = useState('');
   const householdNameEdited = useRef(false);
+  const [pickedCurrency, setPickedCurrency] =
+    useState<Currency>(DEFAULT_CURRENCY);
+  // A currency saved on an earlier attempt is locked and cannot be re-picked.
+  const savedCurrency = householdQuery.data?.currency ?? null;
+  const currency = savedCurrency ?? pickedCurrency;
+
+  // Set during render so every amount in the wizard shows the chosen currency.
+  setCurrency(currency);
 
   // Step 2: First Money Account
   const [accountName, setAccountName] = useState('Primary Checking');
@@ -121,9 +175,13 @@ export function OnboardingWizard() {
   const [openingBalance, setOpeningBalance] = useState('');
 
   // Step 3: Envelopes
-  const [envelopes, setEnvelopes] = useState<PresetEnvelope[]>(defaultPresets);
+  const [envelopes, setEnvelopes] = useState<PresetEnvelope[]>(() =>
+    presetsFor(DEFAULT_CURRENCY),
+  );
   const [newEnvelopeName, setNewEnvelopeName] = useState('');
-  const [newEnvelopeAmount, setNewEnvelopeAmount] = useState('2000');
+  const [newEnvelopeAmount, setNewEnvelopeAmount] = useState(
+    starterAmounts[DEFAULT_CURRENCY].envelope,
+  );
 
   const hasAccounts = (accountsQuery.data?.length ?? 0) > 0;
 
@@ -174,7 +232,22 @@ export function OnboardingWizard() {
       },
     ]);
     setNewEnvelopeName('');
-    setNewEnvelopeAmount('2000');
+    setNewEnvelopeAmount(starterAmounts[currency].envelope);
+  }
+
+  /**
+   * Picks the currency and moves the starter amounts to it. Custom envelopes
+   * keep the amounts the user typed.
+   */
+  function handleCurrencyChange(next: Currency) {
+    setPickedCurrency(next);
+    setNewEnvelopeAmount(starterAmounts[next].envelope);
+    setEnvelopes((prev) =>
+      prev.map((env) => {
+        const preset = presetEnvelopes.find((item) => item.id === env.id);
+        return preset ? { ...env, targetAmount: preset.amounts[next] } : env;
+      }),
+    );
   }
 
   function handleRemoveEnvelope(id: string) {
@@ -207,6 +280,11 @@ export function OnboardingWizard() {
       if (!done.householdRenamed) {
         await api.patch(`/api/households/${householdId}`, {
           name: householdName.trim(),
+          currency,
+        });
+        // The dashboard reads the currency from the cached household.
+        await queryClient.invalidateQueries({
+          queryKey: queryKeys.households.all(),
         });
         done.householdRenamed = true;
       }
@@ -216,7 +294,7 @@ export function OnboardingWizard() {
         const account = await createAccount.mutateAsync({
           name: accountName.trim(),
           type: accountType,
-          openingBalanceInPaise: toPaise(numOpeningBalance),
+          openingBalanceMinor: toMinor(numOpeningBalance),
         });
         done.accountId = account.id;
       }
@@ -235,7 +313,7 @@ export function OnboardingWizard() {
         const record = await createEnvelope.mutateAsync({
           envelopeSetId: done.envelopeSetId,
           name: envelopes[index].name,
-          initialAmountInPaise: toPaise(envelopes[index].targetAmount) || 0,
+          initialAmountMinor: toMinor(envelopes[index].targetAmount) || 0,
         });
         envelopeIds.push(record.id);
       }
@@ -351,6 +429,32 @@ export function OnboardingWizard() {
                     autoComplete="organization"
                   />
                 </div>
+                <div className="space-y-2">
+                  <Label htmlFor="householdCurrency">Currency</Label>
+                  <Select
+                    value={currency}
+                    items={currencies}
+                    disabled={savedCurrency !== null}
+                    onValueChange={(value) => {
+                      if (value) handleCurrencyChange(value as Currency);
+                    }}
+                  >
+                    <SelectTrigger id="householdCurrency" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {currencies.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    Every amount in this household uses it. You can&apos;t
+                    change it later.
+                  </p>
+                </div>
               </CardContent>
               <CardFooter className="flex justify-end pt-4">
                 <Button
@@ -452,14 +556,14 @@ export function OnboardingWizard() {
                   <Label htmlFor="openingBalance">Current balance</Label>
                   <div className="relative">
                     <span className="absolute left-3 top-2.5 text-muted-foreground text-sm font-semibold">
-                      ₹
+                      {currencySymbol()}
                     </span>
                     <NumberInput
                       id="openingBalance"
                       value={openingBalance}
                       onChange={(e) => setOpeningBalance(e.target.value)}
                       className="pl-8"
-                      placeholder="35000"
+                      placeholder={starterAmounts[currency].balance}
                     />
                   </div>
                   <p className="text-xs text-muted-foreground">
@@ -519,7 +623,7 @@ export function OnboardingWizard() {
                       </div>
                       <div className="relative w-32 shrink-0">
                         <span className="absolute left-2.5 top-2 text-xs font-semibold text-muted-foreground">
-                          ₹
+                          {currencySymbol()}
                         </span>
                         <NumberInput
                           aria-label={`${env.name} target amount`}
@@ -558,13 +662,13 @@ export function OnboardingWizard() {
                     />
                     <div className="relative w-28 shrink-0">
                       <span className="absolute left-2.5 top-2 text-xs font-semibold text-muted-foreground">
-                        ₹
+                        {currencySymbol()}
                       </span>
                       <NumberInput
                         aria-label="New envelope amount"
                         value={newEnvelopeAmount}
                         onChange={(e) => setNewEnvelopeAmount(e.target.value)}
-                        placeholder="1000"
+                        placeholder={starterAmounts[currency].envelope}
                         className="h-9 pl-6 text-sm"
                       />
                     </div>
@@ -634,7 +738,7 @@ export function OnboardingWizard() {
                     </span>
                     <span className="text-sm font-semibold">{accountName}</span>
                     <span className="mt-1 block text-xs font-medium tabular-nums text-muted-foreground">
-                      {formatCurrency(toPaise(numOpeningBalance))}
+                      {formatCurrency(toMinor(numOpeningBalance))}
                     </span>
                   </div>
                   <div className="p-3 rounded-lg bg-muted/40">
@@ -645,7 +749,7 @@ export function OnboardingWizard() {
                       {envelopes.length} envelopes
                     </span>
                     <span className="mt-1 block text-xs font-medium tabular-nums text-muted-foreground">
-                      {formatCurrency(toPaise(totalBudgeted))} total
+                      {formatCurrency(toMinor(totalBudgeted))} total
                     </span>
                   </div>
                 </div>
@@ -671,7 +775,7 @@ export function OnboardingWizard() {
                     </p>
                   </div>
                   <span className="text-lg font-semibold tabular-nums">
-                    {formatCurrency(toPaise(Math.abs(unallocatedAmount)))}
+                    {formatCurrency(toMinor(Math.abs(unallocatedAmount)))}
                   </span>
                 </div>
 
@@ -719,7 +823,7 @@ export function OnboardingWizard() {
 }
 
 /**
- * Total budgeted against the starting balance, in rupees. Turns red with a
+ * Total budgeted against the starting balance, in whole currency units. Turns red with a
  * hint when the envelopes add up to more than the balance.
  */
 function BudgetMeter({
@@ -745,16 +849,16 @@ function BudgetMeter({
           Total budgeted
         </span>
         <span className="font-bold tabular-nums">
-          {formatCurrency(toPaise(budgeted))}
+          {formatCurrency(toMinor(budgeted))}
           <span className="font-normal opacity-80">
             {' '}
-            of {formatCurrency(toPaise(balance))}
+            of {formatCurrency(toMinor(balance))}
           </span>
         </span>
       </div>
       {over > 0 && (
         <p className="text-xs" aria-live="polite">
-          {formatCurrency(toPaise(over))} more than your starting balance. Lower
+          {formatCurrency(toMinor(over))} more than your starting balance. Lower
           some amounts, or budget the rest when income arrives.
         </p>
       )}

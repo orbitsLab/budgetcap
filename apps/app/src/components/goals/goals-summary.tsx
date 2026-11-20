@@ -46,7 +46,7 @@ export function GoalsSummary({
   const progress = goals.map((goal) => goalProgress(goal));
   const sum = (
     items: GoalProgress[],
-    key: 'savedPaise' | 'targetPaise' | 'remainingPaise',
+    key: 'savedMinor' | 'targetMinor' | 'remainingMinor',
   ) => items.reduce((total, item) => total + item[key], 0);
 
   const groups = goalStatuses
@@ -55,20 +55,20 @@ export function GoalsSummary({
       return {
         ...entry,
         count: members.length,
-        saved: sum(members, 'savedPaise'),
-        target: sum(members, 'targetPaise'),
-        remaining: sum(members, 'remainingPaise'),
+        saved: sum(members, 'savedMinor'),
+        target: sum(members, 'targetMinor'),
+        remaining: sum(members, 'remainingMinor'),
       };
     })
     .filter((group) => group.count > 0);
   const selected = groups.find((group) => group.status === selectedStatus);
 
-  const saved = selected ? selected.saved : sum(progress, 'savedPaise');
-  const target = selected ? selected.target : sum(progress, 'targetPaise');
+  const saved = selected ? selected.saved : sum(progress, 'savedMinor');
+  const target = selected ? selected.target : sum(progress, 'targetMinor');
   // Summed per goal, so money saved past one target does not count toward another.
   const remaining = selected
     ? selected.remaining
-    : sum(progress, 'remainingPaise');
+    : sum(progress, 'remainingMinor');
   const count = selected ? selected.count : goals.length;
   // Share of the combined target covered, ignoring money past each goal's own target.
   const percent = percentOf(target - remaining, target);
@@ -76,16 +76,16 @@ export function GoalsSummary({
     .filter(
       (_, index) => !selected || progress[index].status === selected.status,
     )
-    .reduce((total, goal) => total + goal.allocatedPaise, 0);
+    .reduce((total, goal) => total + goal.allocatedMinor, 0);
 
   // Bar base: the combined target of every goal.
-  const allTarget = sum(progress, 'targetPaise');
-  const share = (paise: number) => Math.min(percentOf(paise, allTarget), 100);
+  const allTarget = sum(progress, 'targetMinor');
+  const share = (minor: number) => Math.min(percentOf(minor, allTarget), 100);
 
   const stats = [
-    { label: 'Target', paise: target },
-    { label: 'Still to go', paise: remaining },
-    { label: 'Added this month', paise: addedThisMonth },
+    { label: 'Target', minor: target },
+    { label: 'Still to go', minor: remaining },
+    { label: 'Added this month', minor: addedThisMonth },
   ];
 
   return (
@@ -97,7 +97,7 @@ export function GoalsSummary({
             {count} {count === 1 ? 'goal' : 'goals'}
           </>
         }
-        paise={saved}
+        minor={saved}
         onClear={selected ? onClearStatus : undefined}
         pill={
           <SummaryPill tone={saved > 0 ? 'positive' : 'neutral'}>
@@ -114,7 +114,7 @@ export function GoalsSummary({
             <div key={stat.label} className="space-y-0.5">
               <dt className="text-xs text-muted-foreground">{stat.label}</dt>
               <dd className="text-sm font-medium tabular-nums">
-                {formatCurrency(stat.paise)}
+                {formatCurrency(stat.minor)}
               </dd>
             </div>
           ))}
@@ -124,7 +124,7 @@ export function GoalsSummary({
       {groups.length > 0 && allTarget > 0 && (
         <div className="space-y-3">
           <SummaryBar
-            ariaLabel={`${formatPercent(share(sum(progress, 'savedPaise')))} of all targets saved`}
+            ariaLabel={`${formatPercent(share(sum(progress, 'savedMinor')))} of all targets saved`}
             segments={groups.map((group) => ({
               key: group.status,
               color: group.color,

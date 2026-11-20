@@ -30,9 +30,9 @@ export function AccountsOverview({
   onRetry: () => void;
 }) {
   const list = accounts ?? [];
-  const total = list.reduce((sum, account) => sum + account.balanceInPaise, 0);
+  const total = list.reduce((sum, account) => sum + account.balanceMinor, 0);
   const shown = list
-    .toSorted((a, b) => b.balanceInPaise - a.balanceInPaise)
+    .toSorted((a, b) => b.balanceMinor - a.balanceMinor)
     .slice(0, SHOWN);
   const hidden = list.length - shown.length;
 
@@ -112,7 +112,7 @@ function AccountRow({
     accountTypes.find((option) => option.value === account.type) ??
     accountTypes[0];
   const TypeIcon = type.icon;
-  const share = percentOf(Math.max(account.balanceInPaise, 0), total);
+  const share = percentOf(Math.max(account.balanceMinor, 0), total);
 
   return (
     <li>
@@ -135,10 +135,10 @@ function AccountRow({
           <span
             className={cn(
               'block text-sm tabular-nums',
-              account.balanceInPaise < 0 && 'text-destructive',
+              account.balanceMinor < 0 && 'text-destructive',
             )}
           >
-            {formatCurrency(account.balanceInPaise)}
+            {formatCurrency(account.balanceMinor)}
           </span>
           <span
             className="ml-auto block h-1 w-16 overflow-hidden rounded-full bg-muted"

@@ -52,10 +52,10 @@ export function AccountsPageClient() {
     );
   }, [accounts, transactionsQuery.data]);
 
-  const monthChangePaise = transactionsQuery.data
+  const monthChangeMinor = transactionsQuery.data
     ? Array.from(details.values()).reduce(
         (sum, { activity }) =>
-          sum + (activity ? activity.monthInPaise - activity.monthOutPaise : 0),
+          sum + (activity ? activity.monthMinor - activity.monthOutMinor : 0),
         0,
       )
     : undefined;
@@ -103,7 +103,7 @@ export function AccountsPageClient() {
           {accounts.length > 0 && (
             <AccountSummary
               accounts={accounts}
-              monthChangePaise={monthChangePaise}
+              monthChangeMinor={monthChangeMinor}
               selectedType={filter === 'ALL' ? null : filter}
               onSelectType={(type) =>
                 setFilter((current) => (current === type ? 'ALL' : type))

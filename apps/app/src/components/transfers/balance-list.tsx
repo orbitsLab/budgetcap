@@ -13,7 +13,7 @@ import { formatCurrency } from '@/lib/currency';
 export interface BalanceItem {
   id: string;
   name: string;
-  balancePaise: number;
+  balanceMinor: number;
   /** Share of the envelope used this month, 0–100; omitted for accounts. */
   usedPercent?: number;
 }
@@ -35,7 +35,7 @@ export function BalanceList({
   selectedIds?: string[];
   onPick: (id: string) => void;
 }) {
-  const total = items.reduce((sum, item) => sum + item.balancePaise, 0);
+  const total = items.reduce((sum, item) => sum + item.balanceMinor, 0);
 
   return (
     <Card>
@@ -74,11 +74,11 @@ export function BalanceList({
                       <span
                         className={cn(
                           'shrink-0 font-medium tabular-nums',
-                          item.balancePaise === 0 && 'text-muted-foreground',
-                          item.balancePaise < 0 && 'text-destructive',
+                          item.balanceMinor === 0 && 'text-muted-foreground',
+                          item.balanceMinor < 0 && 'text-destructive',
                         )}
                       >
-                        {formatCurrency(item.balancePaise)}
+                        {formatCurrency(item.balanceMinor)}
                       </span>
                     </span>
                     {item.usedPercent !== undefined && (
@@ -89,7 +89,7 @@ export function BalanceList({
                         <span
                           className={cn(
                             'block h-full rounded-full',
-                            item.balancePaise < 0
+                            item.balanceMinor < 0
                               ? 'bg-destructive'
                               : 'bg-primary/60',
                           )}

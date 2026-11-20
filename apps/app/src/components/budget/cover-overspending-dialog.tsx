@@ -22,7 +22,12 @@ import { toast } from '@budgetcap/ui/components/toast';
 import { useState } from 'react';
 import type { EnvelopeWithData } from '@/hooks/use-budget';
 import { useCreateTransaction } from '@/hooks/use-server-transactions';
-import { formatCurrency, toPaise } from '@/lib/currency';
+import {
+  currencySymbol,
+  formatCurrency,
+  fromMinor,
+  toMinor,
+} from '@/lib/currency';
 import {
   currentMonthKey,
   formatMonthKey,
@@ -31,11 +36,6 @@ import {
   toNoonIso,
 } from '@/lib/dates';
 import { errorMessage } from '@/lib/errors';
-
-/** Amount as a plain rupee string for an input, e.g. `1499.5`. */
-function rupees(paise: number): string {
-  return String(paise / 100);
-}
 
 /**
  * Moves money from another envelope into an overspent one, dated inside the
@@ -62,7 +62,7 @@ export function CoverOverspendingDialog({
           <DialogTitle>Cover {envelope?.name}</DialogTitle>
           <DialogDescription>
             {envelope
-              ? `${envelope.name} is ${formatCurrency(-envelope.availablePaise)} over in ${formatMonthKey(month)}. Move money in from another envelope.`
+              ? `${envelope.name} is ${formatCurrency(-envelope.availableMinor)} over in ${formatMonthKey(month)}. Move money in from another envelope.`
               : ''}
           </DialogDescription>
         </DialogHeader>
@@ -72,7 +72,7 @@ export function CoverOverspendingDialog({
             envelope={envelope}
             sources={envelopes.filter(
               (source) =>
-                source.id !== envelope.id && source.availablePaise > 0,
+                source.id !== envelope.id && source.availableMinor > 0,
             )}
             month={month}
             onDone={onClose}
@@ -95,18 +95,18 @@ function CoverForm({
   onDone: () => void;
 }) {
   const createTransfer = useCreateTransaction();
-  const shortfall = -envelope.availablePaise;
+  const shortfall = -envelope.availableMinor;
   const bestSource =
-    sources.find((source) => source.availablePaise >= shortfall) ?? sources[0];
+    sources.find((source) => source.availableMinor >= shortfall) ?? sources[0];
   const [sourceId, setSourceId] = useState(bestSource?.id ?? '');
   const [amount, setAmount] = useState(() =>
-    bestSource ? rupees(Math.min(shortfall, bestSource.availablePaise)) : '',
+    bestSource ? fromMinor(Math.min(shortfall, bestSource.availableMinor)) : '',
   );
 
   const source = sources.find((item) => item.id === sourceId);
-  const amountInPaise = toPaise(amount);
+  const amountMinor = toMinor(amount);
   const valid =
-    !!source && amountInPaise > 0 && amountInPaise <= source.availablePaise;
+    !!source && amountMinor > 0 && amountMinor <= source.availableMinor;
 
   if (sources.length === 0) {
     return (
@@ -136,7 +136,7 @@ function CoverForm({
         createTransfer.mutate(
           {
             type: 'TRANSFER',
-            amountInPaise,
+            amountMinor,
             envelopeId: source.id,
             toEnvelopeId: envelope.id,
             date: toNoonIso(date),
@@ -146,7 +146,7 @@ function CoverForm({
             onSuccess: () => {
               toast.add({
                 title: 'Overspending covered',
-                description: `Moved ${formatCurrency(amountInPaise)} from ${source.name} to ${envelope.name}.`,
+                description: `Moved ${formatCurrency(amountMinor)} from ${source.name} to ${envelope.name}.`,
               });
               onDone();
             },
@@ -167,7 +167,7 @@ function CoverForm({
             const next = sources.find((item) => item.id === value);
             setSourceId(value ?? '');
             if (next) {
-              setAmount(rupees(Math.min(shortfall, next.availablePaise)));
+              setAmount(fromMinor(Math.min(shortfall, next.availableMinor)));
             }
           }}
           items={sources.map((item) => ({ value: item.id, label: item.name }))}
@@ -178,7 +178,7 @@ function CoverForm({
           <SelectContent>
             {sources.map((item) => (
               <SelectItem key={item.id} value={item.id}>
-                {item.name} ({formatCurrency(item.availablePaise)} left)
+                {item.name} ({formatCurrency(item.availableMinor)} left)
               </SelectItem>
             ))}
           </SelectContent>
@@ -186,7 +186,7 @@ function CoverForm({
       </div>
 
       <div className="grid gap-2">
-        <Label htmlFor="cover-amount">Amount (₹)</Label>
+        <Label htmlFor="cover-amount">Amount ({currencySymbol()})</Label>
         <NumberInput
           id="cover-amount"
           value={amount}
@@ -195,8 +195,8 @@ function CoverForm({
           required
         />
         <p id="cover-amount-hint" className="text-xs text-muted-foreground">
-          {source && amountInPaise > source.availablePaise
-            ? `${source.name} only has ${formatCurrency(source.availablePaise)} left.`
+          {source && amountMinor > source.availableMinor
+            ? `${source.name} only has ${formatCurrency(source.availableMinor)} left.`
             : `${formatCurrency(shortfall)} brings ${envelope.name} back to zero.`}
         </p>
       </div>

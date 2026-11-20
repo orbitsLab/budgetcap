@@ -48,7 +48,12 @@ import {
   useServerBudgetSummary,
   useServerEnvelopeSets,
 } from '@/hooks/use-server-budget';
-import { formatCurrency, toPaise } from '@/lib/currency';
+import {
+  currencySymbol,
+  formatCurrency,
+  fromMinor,
+  toMinor,
+} from '@/lib/currency';
 import { errorMessage } from '@/lib/errors';
 
 type EnvelopeFormState =
@@ -177,7 +182,7 @@ export function EnvelopePageClient() {
         <>
           <EnvelopesSummary
             sets={sets}
-            incomePaise={summaryQuery.data?.totalIncomePaise}
+            incomeMinor={summaryQuery.data?.totalIncomeMinor}
             selectedSetId={selectedSet?.id ?? null}
             onSelectSet={(id) =>
               setSelectedSetId((current) => (current === id ? null : id))
@@ -374,7 +379,7 @@ function ArchiveEnvelopeDialog({
   const balance =
     budgetQuery.data
       ?.flatMap((set) => set.envelopes)
-      .find((item) => item.id === envelope?.id)?.availablePaise ?? 0;
+      .find((item) => item.id === envelope?.id)?.availableMinor ?? 0;
   const keepsHistory =
     'Past months keep its history, and you can restore it any time.';
 
@@ -493,7 +498,7 @@ function EnvelopeFormDialog({
   onSubmit: (input: {
     name: string;
     envelopeSetId: string;
-    initialAmountInPaise: number;
+    initialAmountMinor: number;
   }) => void;
 }) {
   const envelope = state?.mode === 'edit' ? state.envelope : null;
@@ -531,7 +536,7 @@ function EnvelopeFormDialog({
               (state.mode === 'create' ? state.envelopeSetId : '')
             }
             initialAmount={
-              envelope ? String(envelope.initialAmountInPaise / 100) : '0'
+              envelope ? fromMinor(envelope.initialAmountMinor) : '0'
             }
             sets={sets}
             isPending={isPending}
@@ -561,19 +566,19 @@ function EnvelopeForm({
   onSubmit: (input: {
     name: string;
     envelopeSetId: string;
-    initialAmountInPaise: number;
+    initialAmountMinor: number;
   }) => void;
   onCancel: () => void;
 }) {
   const [name, setName] = useState(initialName);
   const [setId, setSetId] = useState(initialSetId);
   const [amount, setAmount] = useState(initialAmount);
-  const amountInPaise = toPaise(amount);
+  const amountMinor = toMinor(amount);
   const valid =
     name.trim() !== '' &&
     setId !== '' &&
-    !Number.isNaN(amountInPaise) &&
-    amountInPaise >= 0;
+    !Number.isNaN(amountMinor) &&
+    amountMinor >= 0;
 
   return (
     <form
@@ -583,7 +588,7 @@ function EnvelopeForm({
         onSubmit({
           name: name.trim(),
           envelopeSetId: setId,
-          initialAmountInPaise: amountInPaise,
+          initialAmountMinor: amountMinor,
         });
       }}
       className="space-y-4"
@@ -621,7 +626,9 @@ function EnvelopeForm({
       </div>
 
       <div className="grid gap-2">
-        <Label htmlFor="envelope-amount">Default fill amount (₹)</Label>
+        <Label htmlFor="envelope-amount">
+          Default fill amount ({currencySymbol()})
+        </Label>
         <NumberInput
           id="envelope-amount"
           value={amount}

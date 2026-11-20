@@ -28,7 +28,7 @@ import {
   shiftMonthKey,
 } from '@/lib/dates';
 
-/** Income, spending and net in paise for one `YYYY-MM` month. */
+/** Income, spending and net in minor units for one `YYYY-MM` month. */
 function monthTotals(transactions: ReportTransaction[], month: MonthKey) {
   const { income, spending } = sumIncomeAndSpending(
     transactions.filter((transaction) => transaction.date.startsWith(month)),
@@ -174,7 +174,7 @@ export function AnalyticsPageClient() {
             />
             <RecurringCharges
               transactions={transactionsQuery.data}
-              monthlyIncomePaise={current.income}
+              monthlyIncomeMinor={current.income}
               isPending={transactionsQuery.isPending}
             />
           </div>
