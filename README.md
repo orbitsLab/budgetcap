@@ -20,6 +20,7 @@ over HTTP.
 - [Setup in detail](#setup-in-detail)
 - [Environment variables](#environment-variables)
 - [How authentication works](#how-authentication-works)
+- [Money and currency](#money-and-currency)
 - [Scripts](#scripts)
 - [Project structure](#project-structure)
 - [Verification](#verification)
@@ -46,11 +47,12 @@ cd budgetcap-server
 pnpm install
 cp .env.example .env          # fill in the secrets
 pnpm db:up
-pnpm db:push
+pnpm db:deploy                # apply the database migrations
 pnpm db:generate
 pnpm db:seed
 pnpm dev
 ```
+
 
 ```bash
 # Terminal 2 — web
@@ -158,8 +160,17 @@ Restart the dev server after changing any value; Next.js does not hot-reload env
   holds a token.
 - Logout revokes the API refresh token before clearing the cookie.
 
-The full design is in
-[docs/superpowers/specs/2026-11-09-api-only-web-auth-design.md](docs/superpowers/specs/2026-11-09-api-only-web-auth-design.md).
+## Money and currency
+
+- Each household picks one currency (INR, USD, EUR or GBP) during onboarding. It can't
+  be changed later.
+- The API sends amounts as integer minor units (paise, cents, pence).
+- All conversion and formatting goes through `apps/app/src/lib/currency.ts`. Don't
+  divide or multiply by 100 anywhere else.
+
+To add a currency, add it on the API first (see the server README), then to the
+`currencies` list in `lib/currency.ts` and the starter amounts in
+`components/onboarding/onboarding-wizard.tsx`.
 
 ## Scripts
 
@@ -204,8 +215,7 @@ budgetcap/
 │   │   └── middleware.ts        Cookie-presence routing guard
 │   └── public/                  Static files served from the site root
 ├── apps/www/                    Marketing site on port 3000 (source in src/)
-├── packages/ui/                 Shared UI components
-└── docs/superpowers/            Auth design and implementation plans
+└── packages/ui/                 Shared UI components
 ```
 
 ## Verification
@@ -216,9 +226,7 @@ pnpm typecheck
 pnpm --filter app build
 ```
 
-The web repository has no unit-test runner today. Runtime checks that need the API and
-database are listed in the implementation plan's verification section. The most
-important ones after a change:
+The web repository has no unit-test runner today. Check these by hand after a change:
 
 1. Credentials login with a seeded user.
 2. A budget page loading through `/api/proxy`.
@@ -233,6 +241,7 @@ important ones after a change:
 | --- | --- |
 | "Budget server unreachable" on login | The API is not running or `NEST_API_URL` is wrong. Check `curl http://localhost:8080/api/health`. |
 | "Invalid email or password" with seed credentials | The database was reset without seeding. Run `pnpm db:seed` in `budgetcap-server`. |
+| Requests fail with 500 and the API logs a missing column | The API database is behind. Run `pnpm db:deploy` and `pnpm db:generate` in `budgetcap-server`, then restart the API. |
 | Instant logout or repeated 401s | The API's JWT secrets changed or its database was reset. Sign in again. |
 | Google button is missing | Expected: set both `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`, then restart the dev server. |
 | NextAuth reports a missing secret | `AUTH_SECRET` is unset or shorter than 32 characters in `apps/app/.env.local`. |
@@ -242,10 +251,6 @@ important ones after a change:
 
 ## Documentation
 
-- [Auth design](docs/superpowers/specs/2026-11-09-api-only-web-auth-design.md) — why the
-  web app is API-only and how the cookie/proxy flow works
-- [Implementation plan](docs/superpowers/plans/2026-11-09-api-only-web-auth.md) — the
-  tasks and verification steps
 - [API reference](../budgetcap-server/docs/api-reference.md) — request and response
   shapes, error format and rate limits
 - [Server setup](../budgetcap-server/README.md) — database, seed users and API commands
