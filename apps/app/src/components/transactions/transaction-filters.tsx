@@ -62,7 +62,8 @@ export function TransactionFilters({
   envelopes: ServerEnvelope[];
   accountFilter: string;
   setAccountFilter: (value: string) => void;
-  accounts: ServerAccount[];
+  /** Accounts and credit cards to filter by. */
+  accounts: Pick<ServerAccount, 'id' | 'name'>[];
   onReset: () => void;
 }) {
   const hasFilters =

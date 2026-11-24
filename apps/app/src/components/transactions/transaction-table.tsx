@@ -181,6 +181,7 @@ function TransactionDetails({
               <dd className="truncate">
                 {transaction.account?.name ??
                   transaction.toAccount?.name ??
+                  transaction.creditCard?.name ??
                   '—'}
               </dd>
             </div>
@@ -192,6 +193,7 @@ function TransactionDetails({
                       ...transaction,
                       account: null,
                       toAccount: null,
+                      creditCard: null,
                     })
                   : 'Uncategorised'}
               </dd>
@@ -305,7 +307,7 @@ function EnvelopeCell({
   onFilterEnvelope?: (id: string) => void;
   onFilterAccount?: (id: string) => void;
 }) {
-  const { envelope, account } = transaction;
+  const { envelope, account, creditCard } = transaction;
 
   if (transaction.type === 'TRANSFER') {
     return (
@@ -345,6 +347,15 @@ function EnvelopeCell({
             'text-muted-foreground',
             accountOnly ? 'text-sm' : 'text-xs',
           )}
+        />
+      )}
+      {creditCard && (
+        <FilterLink
+          label={creditCard.name}
+          onClick={
+            onFilterAccount ? () => onFilterAccount(creditCard.id) : undefined
+          }
+          className="text-xs text-muted-foreground"
         />
       )}
     </div>

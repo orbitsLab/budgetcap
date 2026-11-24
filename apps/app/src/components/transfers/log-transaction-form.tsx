@@ -28,10 +28,21 @@ import {
 import type { ServerAccount } from '@/hooks/use-server-accounts';
 import type { ServerEnvelope } from '@/hooks/use-server-budget';
 import {
+  type ServerCreditCard,
+  useServerCreditCards,
+} from '@/hooks/use-server-credit-cards';
+import {
   type ServerTransaction,
   useCreateTransaction,
   useServerTransactions,
 } from '@/hooks/use-server-transactions';
+import {
+  cardSourceValue,
+  cardUsage,
+  HEALTHY_USAGE_PERCENT,
+  paymentSourceItems,
+  splitPaymentSource,
+} from '@/lib/credit-cards';
 import { formatCurrency, getLocale } from '@/lib/currency';
 import { todayInputValue, toNoonIso } from '@/lib/dates';
 import { errorMessage } from '@/lib/errors';
@@ -47,6 +58,7 @@ export interface LogTransactionInitial {
   type?: TransactionType;
   amount?: string;
   payee?: string;
+  /** Account id, or a `card:` value to pay by credit card. */
   accountId?: string;
   envelopeId?: string;
   notes?: string;
@@ -63,6 +75,7 @@ interface PayeeMemory {
   payee: string;
   type: TransactionType;
   envelopeId: string | null;
+  /** Account id, or a `card:` value when it was paid by credit card. */
   accountId: string | null;
 }
 
@@ -79,16 +92,19 @@ function buildPayeeMemory(
       payee: transaction.payee.trim(),
       type: transaction.type,
       envelopeId: transaction.envelopeId,
-      accountId: transaction.accountId,
+      accountId: transaction.creditCardId
+        ? cardSourceValue(transaction.creditCardId)
+        : transaction.accountId,
     });
   }
   return memory;
 }
 
 /**
- * Envelope and account to fill from a remembered payee of the same type,
- * skipping fields the user already chose and records that no longer exist.
- * `payee` is the remembered name when anything was filled, otherwise null.
+ * Envelope and account or card to fill from a remembered payee of the same
+ * type, skipping fields the user already chose and records that no longer
+ * exist. `payee` is the remembered name when anything was filled, otherwise
+ * null.
  */
 function payeeAutofill(
   memory: PayeeMemory | undefined,
@@ -96,12 +112,13 @@ function payeeAutofill(
     type,
     touched,
     envelopes,
-    accounts,
+    sourceValues,
   }: {
     type: TransactionType;
     touched: { account: boolean; envelope: boolean };
     envelopes: ServerEnvelope[];
-    accounts: ServerAccount[];
+    /** Values of the account-or-card select. */
+    sourceValues: string[];
   },
 ): { envelopeId?: string; accountId?: string; payee: string | null } {
   if (!memory || memory.type !== type) return { payee: null };
@@ -113,8 +130,9 @@ function payeeAutofill(
       : undefined;
   const accountId =
     !touched.account &&
-    accounts.some((account) => account.id === memory.accountId)
-      ? (memory.accountId ?? undefined)
+    memory.accountId &&
+    sourceValues.includes(memory.accountId)
+      ? memory.accountId
       : undefined;
   return {
     envelopeId,
@@ -124,14 +142,16 @@ function payeeAutofill(
 }
 
 /**
- * Warnings for an expense that overspends its envelope or overdraws its
- * account. Saving is still allowed.
+ * Warnings for an expense that overspends its envelope, overdraws its account,
+ * or pushes a credit card over its limit or past healthy usage. Saving is
+ * still allowed.
  */
 function expenseWarnings(
   type: TransactionType,
   amountMinor: number,
   envelope: ServerEnvelope | undefined,
   account: ServerAccount | undefined,
+  card: ServerCreditCard | undefined,
 ): string[] {
   const warnings: string[] = [];
   if (type !== 'EXPENSE' || amountMinor <= 0) return warnings;
@@ -145,6 +165,19 @@ function expenseWarnings(
     warnings.push(
       `This takes ${account.name} to ${formatCurrency(account.balanceMinor - amountMinor)}.`,
     );
+  }
+  if (card) {
+    const owedMinor = card.owedMinor + amountMinor;
+    const after = cardUsage({ ...card, owedMinor });
+    if (owedMinor > card.creditLimitMinor) {
+      warnings.push(
+        `This goes ${formatCurrency(owedMinor - card.creditLimitMinor)} over the ${card.name} limit. The card may be declined or charged an over-limit fee.`,
+      );
+    } else if (after.band !== 'good') {
+      warnings.push(
+        `This uses ${Math.round(after.percent)}% of the ${card.name} limit. Above ${HEALTHY_USAGE_PERCENT}% can lower your credit score.`,
+      );
+    }
   }
   return warnings;
 }
@@ -195,6 +228,7 @@ export function LogTransactionForm({
   className?: string;
 }) {
   const createTransaction = useCreateTransaction();
+  const cards = useServerCreditCards().data ?? [];
   const transactionsQuery = useServerTransactions({
     limit: PAYEE_HISTORY_LIMIT,
   });
@@ -241,10 +275,14 @@ export function LogTransactionForm({
     [payeeMemory, type],
   );
 
-  const accountItems = accounts.map((account) => ({
-    value: account.id,
-    label: `${account.name} (${formatCurrency(account.balanceMinor)})`,
-  }));
+  const accountItems = paymentSourceItems(
+    accounts.map((account) => ({
+      id: account.id,
+      label: `${account.name} (${formatCurrency(account.balanceMinor)})`,
+    })),
+    cards,
+  );
+  const source = splitPaymentSource(accountId);
   const envelopeItems = envelopes.map((envelope) => ({
     value: envelope.id,
     label: `${envelope.name} (${formatCurrency(envelope.availableMinor)} left)`,
@@ -254,7 +292,8 @@ export function LogTransactionForm({
     type,
     transactionAmountMinor(amount) ?? 0,
     envelopes.find((item) => item.id === envelopeId),
-    accounts.find((item) => item.id === accountId),
+    accounts.find((item) => item.id === source.accountId),
+    cards.find((item) => item.id === source.creditCardId),
   );
 
   function changePayee(value: string) {
@@ -263,7 +302,7 @@ export function LogTransactionForm({
       type,
       touched,
       envelopes,
-      accounts,
+      sourceValues: accountItems.map((item) => item.value),
     });
     if (fill.envelopeId) setEnvelopeId(fill.envelopeId);
     if (fill.accountId) setAccountId(fill.accountId);
@@ -307,7 +346,8 @@ export function LogTransactionForm({
         type,
         amountMinor,
         payee: payee.trim(),
-        accountId: accountId || undefined,
+        accountId: source.accountId ?? undefined,
+        creditCardId: source.creditCardId ?? undefined,
         envelopeId: type === 'EXPENSE' ? envelopeId || undefined : undefined,
         date: toNoonIso(date),
         notes: notes.trim() || undefined,

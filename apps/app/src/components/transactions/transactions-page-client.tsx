@@ -25,6 +25,7 @@ import {
   type ServerEnvelope,
   useServerBudget,
 } from '@/hooks/use-server-budget';
+import { useServerCreditCards } from '@/hooks/use-server-credit-cards';
 import {
   type ServerTransaction,
   useDeleteTransaction,
@@ -97,6 +98,7 @@ function matchesSearch(
     transaction.toEnvelope?.name,
     transaction.account?.name,
     transaction.toAccount?.name,
+    transaction.creditCard?.name,
   ].some((value) => value?.toLowerCase().includes(query));
 }
 
@@ -129,7 +131,8 @@ function matchesFilters(
   if (
     filters.accountFilter !== 'all' &&
     transaction.accountId !== filters.accountFilter &&
-    transaction.toAccountId !== filters.accountFilter
+    transaction.toAccountId !== filters.accountFilter &&
+    transaction.creditCardId !== filters.accountFilter
   ) {
     return false;
   }
@@ -222,6 +225,7 @@ function useBulkActions({
           notes: transaction.notes,
           accountId: transaction.accountId,
           toAccountId: transaction.toAccountId,
+          creditCardId: transaction.creditCardId,
           envelopeId,
           toEnvelopeId: transaction.toEnvelopeId,
           isRecurring: transaction.isRecurring,
@@ -281,6 +285,7 @@ export function TransactionsPageClient() {
   const transactionsQuery = useServerTransactions();
   const budgetQuery = useServerBudget();
   const accountsQuery = useServerAccounts();
+  const cardsQuery = useServerCreditCards();
 
   const transactions = useMemo(
     () => transactionsQuery.data ?? [],
@@ -292,9 +297,10 @@ export function TransactionsPageClient() {
     [budgetQuery.data],
   );
 
-  const accounts = useMemo(
-    () => accountsQuery.data ?? [],
-    [accountsQuery.data],
+  // Accounts and credit cards both appear in the account filter.
+  const filterSources = useMemo(
+    () => [...(accountsQuery.data ?? []), ...(cardsQuery.data ?? [])],
+    [accountsQuery.data, cardsQuery.data],
   );
 
   const activeMonths = useMemo(
@@ -432,7 +438,10 @@ export function TransactionsPageClient() {
           transaction.envelope?.name ?? transaction.toEnvelope?.name ?? null,
         ),
         csvCell(
-          transaction.account?.name ?? transaction.toAccount?.name ?? null,
+          transaction.account?.name ??
+            transaction.toAccount?.name ??
+            transaction.creditCard?.name ??
+            null,
         ),
         csvCell(transaction.notes),
       ].join(','),
@@ -506,7 +515,7 @@ export function TransactionsPageClient() {
             envelopes={envelopes}
             accountFilter={accountFilter}
             setAccountFilter={(value) => setFilters({ accountFilter: value })}
-            accounts={accounts}
+            accounts={filterSources}
             onReset={resetFilters}
           />
 

@@ -18,10 +18,16 @@ import {
 import { TransactionFormFields } from '@/components/transactions/transaction-form-fields';
 import { useServerAccounts } from '@/hooks/use-server-accounts';
 import { useServerEnvelopeSets } from '@/hooks/use-server-budget';
+import { useServerCreditCards } from '@/hooks/use-server-credit-cards';
 import {
   type ServerTransaction,
   useUpdateTransaction,
 } from '@/hooks/use-server-transactions';
+import {
+  cardSourceValue,
+  paymentSourceItems,
+  splitPaymentSource,
+} from '@/lib/credit-cards';
 import { fromMinor } from '@/lib/currency';
 import { toNoonIso } from '@/lib/dates';
 import { errorMessage } from '@/lib/errors';
@@ -34,8 +40,8 @@ import {
 const NONE = 'none';
 
 /**
- * Edits a transaction's amount, payee, date and notes, plus its account,
- * envelope and monthly repeat for income and expenses. Transfer endpoints stay
+ * Edits a transaction's amount, payee, date and notes, plus its account or
+ * credit card, envelope and monthly repeat for income and expenses. Transfer endpoints stay
  * as recorded, and copies made by a repeat cannot repeat themselves.
  */
 export function EditTransactionDialog({
@@ -69,6 +75,7 @@ function EditTransactionForm({
 }) {
   const updateTransaction = useUpdateTransaction();
   const accountsQuery = useServerAccounts();
+  const cardsQuery = useServerCreditCards();
   const envelopeSetsQuery = useServerEnvelopeSets();
   const isTransfer = transaction.type === 'TRANSFER';
 
@@ -76,7 +83,12 @@ function EditTransactionForm({
   const [payee, setPayee] = useState(transaction.payee ?? '');
   const [date, setDate] = useState(transaction.date.slice(0, 10));
   const [notes, setNotes] = useState(transaction.notes ?? '');
-  const [accountId, setAccountId] = useState(transaction.accountId ?? NONE);
+  // Holds an account id or a `card:` value from the payment-source select.
+  const [accountId, setAccountId] = useState(
+    transaction.creditCardId
+      ? cardSourceValue(transaction.creditCardId)
+      : (transaction.accountId ?? NONE),
+  );
   const [envelopeId, setEnvelopeId] = useState(transaction.envelopeId ?? NONE);
   const recurring = useRecurring(date, {
     repeat: transaction.isRecurring,
@@ -87,11 +99,15 @@ function EditTransactionForm({
 
   const accountItems = [
     { value: NONE, label: 'No account' },
-    ...(accountsQuery.data ?? []).map((account) => ({
-      value: account.id,
-      label: account.name,
-    })),
+    ...paymentSourceItems(
+      (accountsQuery.data ?? []).map((account) => ({
+        id: account.id,
+        label: account.name,
+      })),
+      cardsQuery.data ?? [],
+    ),
   ];
+  const source = splitPaymentSource(accountId === NONE ? '' : accountId);
   const envelopeItems = [
     { value: NONE, label: 'Uncategorised' },
     ...(envelopeSetsQuery.data ?? [])
@@ -122,12 +138,11 @@ function EditTransactionForm({
         date: toNoonIso(date),
         payee: payee.trim() || null,
         notes: notes.trim() || null,
-        accountId: isTransfer
-          ? transaction.accountId
-          : accountId === NONE
-            ? null
-            : accountId,
+        accountId: isTransfer ? transaction.accountId : source.accountId,
         toAccountId: transaction.toAccountId,
+        creditCardId: isTransfer
+          ? transaction.creditCardId
+          : source.creditCardId,
         envelopeId: isTransfer
           ? transaction.envelopeId
           : envelopeId === NONE

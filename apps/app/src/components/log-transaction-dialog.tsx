@@ -17,6 +17,7 @@ import {
 import { useServerAccounts } from '@/hooks/use-server-accounts';
 import { useServerBudget } from '@/hooks/use-server-budget';
 import type { ServerTransaction } from '@/hooks/use-server-transactions';
+import { cardSourceValue } from '@/lib/credit-cards';
 import { fromMinor } from '@/lib/currency';
 
 /** Window event that opens the dialog; `detail` holds starting values. */
@@ -35,7 +36,9 @@ export function repeatValues(
     type: transaction.type === 'INCOME' ? 'INCOME' : 'EXPENSE',
     amount: fromMinor(transaction.amountMinor),
     payee: transaction.payee ?? '',
-    accountId: transaction.accountId ?? undefined,
+    accountId: transaction.creditCardId
+      ? cardSourceValue(transaction.creditCardId)
+      : (transaction.accountId ?? undefined),
     envelopeId: transaction.envelopeId ?? undefined,
   };
 }

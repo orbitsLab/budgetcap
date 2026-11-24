@@ -99,7 +99,11 @@ export function RecentTransactions() {
 }
 
 /** One transaction: type tile, title, envelope or route, date and amount. */
-function TransactionRow({ transaction }: { transaction: ServerTransaction }) {
+export function TransactionRow({
+  transaction,
+}: {
+  transaction: ServerTransaction;
+}) {
   const style = typeStyle[transaction.type];
   const TypeIcon = style.icon;
   const detail =
@@ -107,6 +111,7 @@ function TransactionRow({ transaction }: { transaction: ServerTransaction }) {
       ? transactionRoute(transaction)
       : (transaction.envelope?.name ??
         transaction.account?.name ??
+        transaction.creditCard?.name ??
         transactionNotes(transaction));
 
   return (
