@@ -14,6 +14,7 @@ import {
   ArrowLeftRightIcon,
   ChartAreaIcon,
   Coins,
+  CreditCardIcon,
   LayoutDashboardIcon,
   MailIcon,
   MonitorIcon,
@@ -43,6 +44,7 @@ const pages = [
   { label: 'Budget', icon: Coins, href: '/budget' },
   { label: 'Envelopes', icon: MailIcon, href: '/envelopes' },
   { label: 'Goals', icon: TargetIcon, href: '/goals' },
+  { label: 'Credit cards', icon: CreditCardIcon, href: '/cards' },
   { label: 'Analytics', icon: ChartAreaIcon, href: '/analytics' },
   { label: 'Settings', icon: SettingsIcon, href: '/settings' },
 ];

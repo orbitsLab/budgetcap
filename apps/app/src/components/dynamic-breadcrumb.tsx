@@ -10,10 +10,13 @@ import {
 } from '@budgetcap/ui/components/breadcrumb';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Fragment } from 'react';
+import { useServerCreditCards } from '@/hooks/use-server-credit-cards';
 
 const labelMap: Record<string, string> = {
   dashboard: 'Overview',
   accounts: 'Accounts',
+  cards: 'Credit cards',
   transactions: 'Transactions',
   transfers: 'Transfers',
   budget: 'Budget',
@@ -41,21 +44,33 @@ export function DynamicBreadcrumb() {
           const isLast = index === segments.length - 1;
 
           return (
-            <BreadcrumbItem key={href}>
-              {isLast ? (
-                <BreadcrumbPage>{label}</BreadcrumbPage>
-              ) : (
-                <>
+            <Fragment key={href}>
+              <BreadcrumbItem>
+                {isLast ? (
+                  <BreadcrumbPage>
+                    {segments[index - 1] === 'cards' ? (
+                      <CardName id={segment} />
+                    ) : (
+                      label
+                    )}
+                  </BreadcrumbPage>
+                ) : (
                   <BreadcrumbLink render={<Link href={href} />}>
                     {label}
                   </BreadcrumbLink>
-                  <BreadcrumbSeparator />
-                </>
-              )}
-            </BreadcrumbItem>
+                )}
+              </BreadcrumbItem>
+              {!isLast && <BreadcrumbSeparator />}
+            </Fragment>
           );
         })}
       </BreadcrumbList>
     </Breadcrumb>
   );
+}
+
+/** Name of the credit card with `id`, or "Card" until the cards load. */
+function CardName({ id }: { id: string }) {
+  const { data: cards } = useServerCreditCards();
+  return cards?.find((card) => card.id === id)?.name ?? 'Card';
 }

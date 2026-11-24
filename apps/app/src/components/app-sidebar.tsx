@@ -12,6 +12,7 @@ import {
   ArrowLeftRightIcon,
   ChartAreaIcon,
   Coins,
+  CreditCardIcon,
   LayoutDashboardIcon,
   MailIcon,
   SendIcon,
@@ -49,6 +50,9 @@ const data = {
     { title: 'Budget', url: '/budget', icon: <Coins /> },
     { title: 'Envelopes', url: '/envelopes', icon: <MailIcon /> },
     { title: 'Goals', url: '/goals', icon: <TargetIcon /> },
+  ],
+  navCredit: [
+    { title: 'Credit cards', url: '/cards', icon: <CreditCardIcon /> },
   ],
   navInsights: [
     { title: 'Analytics', url: '/analytics', icon: <ChartAreaIcon /> },
@@ -104,6 +108,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       <SidebarContent>
         <NavMain items={data.navDaily} label="Overview" />
         <NavMain items={data.navMoney} label="Money" />
+        <NavMain items={data.navCredit} label="Credit" />
         <NavMain items={data.navInsights} label="Insights" />
       </SidebarContent>
       <SidebarFooter>
