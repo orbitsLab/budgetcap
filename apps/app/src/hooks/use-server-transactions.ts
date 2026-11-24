@@ -18,6 +18,8 @@ export interface ServerTransaction {
   toEnvelopeId: string | null;
   accountId: string | null;
   toAccountId: string | null;
+  /** Card the expense or refund was on; for a transfer, the card being paid. */
+  creditCardId: string | null;
   date: string;
   type: 'INCOME' | 'EXPENSE' | 'TRANSFER';
   amountMinor: number;
@@ -31,6 +33,7 @@ export interface ServerTransaction {
   toEnvelope: RelatedResource | null;
   account: RelatedResource | null;
   toAccount: RelatedResource | null;
+  creditCard: RelatedResource | null;
 }
 
 /** Largest page the transactions endpoint accepts. */
@@ -47,6 +50,7 @@ export interface TransactionPayload {
   toEnvelopeId?: string | null;
   accountId?: string | null;
   toAccountId?: string | null;
+  creditCardId?: string | null;
   date: string;
   type: 'INCOME' | 'EXPENSE' | 'TRANSFER';
   amountMinor: number;
@@ -105,6 +109,7 @@ function invalidateTransactionData(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: queryKeys.budget.all() });
   qc.invalidateQueries({ queryKey: queryKeys.reports.all() });
   qc.invalidateQueries({ queryKey: queryKeys.accounts.all() });
+  qc.invalidateQueries({ queryKey: queryKeys.creditCards.all() });
 }
 
 export function useCreateTransaction() {

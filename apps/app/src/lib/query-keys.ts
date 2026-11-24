@@ -33,6 +33,11 @@ export const queryKeys = {
       [...queryKeys.accounts.all(), 'list', householdId] as const,
     detail: (id: string) => [...queryKeys.accounts.all(), id] as const,
   },
+  creditCards: {
+    all: () => ['creditCards'] as const,
+    list: (householdId?: string) =>
+      [...queryKeys.creditCards.all(), 'list', householdId] as const,
+  },
   transactions: {
     all: () => ['transactions'] as const,
     list: (householdId: string, filters?: Record<string, unknown>) =>

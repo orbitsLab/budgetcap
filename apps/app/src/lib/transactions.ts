@@ -13,6 +13,7 @@ type TransactionLike = Pick<
   | 'toEnvelope'
   | 'account'
   | 'toAccount'
+  | 'creditCard'
 >;
 
 export const transactionTypeLabel = {
@@ -31,6 +32,7 @@ const RECURRING_NOTE_PREFIX = /^\[Recurring\]\s*/;
 export function transactionTitle(transaction: TransactionLike): string {
   if (transaction.payee) return transaction.payee;
   if (transaction.type === 'TRANSFER') {
+    if (transaction.creditCard) return 'Card payment';
     return transaction.toEnvelope ? 'Envelope transfer' : 'Account transfer';
   }
   return transaction.envelope?.name ?? transactionTypeLabel[transaction.type];
@@ -58,7 +60,10 @@ export function signedAmount(transaction: TransactionLike): string {
   return `${prefix}${formatCurrency(transaction.amountMinor)}`;
 }
 
-/** Where the money moved: `source → destination`, or the single envelope/account. */
+/**
+ * Where the money moved: `source → destination` (including an account paying
+ * a card), or the single envelope, account or card.
+ */
 export function transactionRoute(transaction: TransactionLike): string {
   if (transaction.envelope && transaction.toEnvelope) {
     return `${transaction.envelope.name} → ${transaction.toEnvelope.name}`;
@@ -66,11 +71,19 @@ export function transactionRoute(transaction: TransactionLike): string {
   if (transaction.account && transaction.toAccount) {
     return `${transaction.account.name} → ${transaction.toAccount.name}`;
   }
+  if (
+    transaction.type === 'TRANSFER' &&
+    transaction.account &&
+    transaction.creditCard
+  ) {
+    return `${transaction.account.name} → ${transaction.creditCard.name}`;
+  }
   return (
     transaction.envelope?.name ??
     transaction.toEnvelope?.name ??
     transaction.account?.name ??
     transaction.toAccount?.name ??
+    transaction.creditCard?.name ??
     '—'
   );
 }
