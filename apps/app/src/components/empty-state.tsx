@@ -5,6 +5,7 @@ import {
   ArrowLeftRightIcon,
   ChartAreaIcon,
   CoinsIcon,
+  CreditCardIcon,
   InboxIcon,
   SearchIcon,
   WalletIcon,
@@ -13,6 +14,7 @@ import { cn } from '@budgetcap/ui/lib/utils';
 
 type EmptyStateVariant =
   | 'accounts'
+  | 'cards'
   | 'transactions'
   | 'transfers'
   | 'analytics'
@@ -35,6 +37,7 @@ const variantConfig: Record<
   { icon: React.ComponentType<{ className?: string }>; title: string }
 > = {
   accounts: { icon: WalletIcon, title: 'No accounts yet' },
+  cards: { icon: CreditCardIcon, title: 'No credit cards yet' },
   transactions: { icon: ArrowLeftRightIcon, title: 'No transactions yet' },
   transfers: { icon: ArrowLeftRightIcon, title: 'No transfers yet' },
   analytics: { icon: ChartAreaIcon, title: 'Not enough data' },
