@@ -228,7 +228,11 @@ export function LogTransactionForm({
   className?: string;
 }) {
   const createTransaction = useCreateTransaction();
-  const cards = useServerCreditCards().data ?? [];
+  const allCards = useServerCreditCards().data;
+  const cards = useMemo(
+    () => (allCards ?? []).filter((card) => card.isActive),
+    [allCards],
+  );
   const transactionsQuery = useServerTransactions({
     limit: PAYEE_HISTORY_LIMIT,
   });

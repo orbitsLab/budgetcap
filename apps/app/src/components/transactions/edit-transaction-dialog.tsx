@@ -99,12 +99,16 @@ function EditTransactionForm({
 
   const accountItems = [
     { value: NONE, label: 'No account' },
+    // Inactive accounts and cards are offered only when already on the transaction.
     ...paymentSourceItems(
-      (accountsQuery.data ?? []).map((account) => ({
-        id: account.id,
-        label: account.name,
-      })),
-      cardsQuery.data ?? [],
+      (accountsQuery.data ?? [])
+        .filter(
+          (account) => account.isActive || account.id === transaction.accountId,
+        )
+        .map((account) => ({ id: account.id, label: account.name })),
+      (cardsQuery.data ?? []).filter(
+        (card) => card.isActive || card.id === transaction.creditCardId,
+      ),
     ),
   ];
   const source = splitPaymentSource(accountId === NONE ? '' : accountId);

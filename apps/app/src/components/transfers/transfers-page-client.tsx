@@ -68,7 +68,10 @@ export function TransfersPageClient() {
         .filter((envelope) => !envelope.isArchived),
     [budgetQuery.data],
   );
-  const accounts = accountsQuery.data ?? [];
+  // Inactive accounts are not offered for new moves or transactions.
+  const accounts = (accountsQuery.data ?? []).filter(
+    (account) => account.isActive,
+  );
 
   const accountTargets: MoveTarget[] = accounts.map((account) => ({
     id: account.id,

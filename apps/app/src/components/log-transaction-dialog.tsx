@@ -152,7 +152,9 @@ function DialogForm({
 
   return (
     <LogTransactionForm
-      accounts={accountsQuery.data ?? []}
+      accounts={(accountsQuery.data ?? []).filter(
+        (account) => account.isActive,
+      )}
       envelopes={envelopes}
       initial={initial}
       onSaved={onClose}
