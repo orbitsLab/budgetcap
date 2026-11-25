@@ -27,8 +27,6 @@ import {
   verticalListSortingStrategy,
 } from '@budgetcap/ui/dnd';
 import {
-  ArchiveIcon,
-  ArchiveRestoreIcon,
   ChevronDownIcon,
   EllipsisIcon,
   GripVerticalIcon,
@@ -39,6 +37,7 @@ import {
   Trash2Icon,
 } from '@budgetcap/ui/icons';
 import { cn } from '@budgetcap/ui/lib/utils';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useReorderEnvelopes } from '@/hooks/use-budget';
 import type {
@@ -50,12 +49,6 @@ import { formatCurrency } from '@/lib/currency';
 import { errorMessage } from '@/lib/errors';
 import { formatPercent, percentOf } from '@/lib/percent';
 
-interface EnvelopeActions {
-  onEdit: (envelope: Envelope) => void;
-  onArchive: (envelope: Envelope) => void;
-  onDelete: (envelope: Envelope) => void;
-}
-
 /**
  * One envelope set: its monthly default total, the active envelopes in
  * their saved order (drag to reorder), an add-envelope row and a folded
@@ -66,13 +59,12 @@ export function EnvelopeSetCard({
   onAddEnvelope,
   onEditSet,
   onDeleteSet,
-  ...actions
 }: {
   set: EnvelopeSetWithEnvelopes;
   onAddEnvelope: () => void;
   onEditSet: () => void;
   onDeleteSet: () => void;
-} & EnvelopeActions) {
+}) {
   const [showArchived, setShowArchived] = useState(false);
   const active = set.envelopes.filter((envelope) => !envelope.isArchived);
   const archived = set.envelopes.filter((envelope) => envelope.isArchived);
@@ -135,7 +127,6 @@ export function EnvelopeSetCard({
             envelopes={active}
             archivedIds={archived.map((envelope) => envelope.id)}
             setTotal={total}
-            {...actions}
           />
         )}
 
@@ -171,14 +162,13 @@ export function EnvelopeSetCard({
             {showArchived && (
               <ul className="mt-1 divide-y">
                 {archived.map((envelope) => (
-                  <li
-                    key={envelope.id}
-                    className="flex items-center justify-between gap-3 py-2 pl-8"
-                  >
-                    <span className="min-w-0 truncate text-sm text-muted-foreground">
+                  <li key={envelope.id}>
+                    <Link
+                      href={`/envelopes/${envelope.id}`}
+                      className="block truncate rounded-md py-2 pl-8 text-sm text-muted-foreground hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    >
                       {envelope.name}
-                    </span>
-                    <EnvelopeMenu envelope={envelope} {...actions} />
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -200,13 +190,12 @@ function SortableEnvelopeList({
   envelopes,
   archivedIds,
   setTotal,
-  ...actions
 }: {
   envelopeSetId: string;
   envelopes: Envelope[];
   archivedIds: string[];
   setTotal: number;
-} & EnvelopeActions) {
+}) {
   const reorder = useReorderEnvelopes();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -258,7 +247,6 @@ function SortableEnvelopeList({
               key={envelope.id}
               envelope={envelope}
               setTotal={setTotal}
-              {...actions}
             />
           ))}
         </ul>
@@ -267,12 +255,17 @@ function SortableEnvelopeList({
   );
 }
 
-/** A draggable envelope with its default fill and its share of the set. */
+/**
+ * A draggable envelope with its default fill and its share of the set. The
+ * row opens the envelope's page.
+ */
 function EnvelopeRow({
   envelope,
   setTotal,
-  ...actions
-}: { envelope: Envelope; setTotal: number } & EnvelopeActions) {
+}: {
+  envelope: Envelope;
+  setTotal: number;
+}) {
   const {
     attributes,
     listeners,
@@ -294,14 +287,14 @@ function EnvelopeRow({
         transition,
       }}
       className={cn(
-        'relative flex items-center gap-3 bg-card py-2.5',
+        'relative flex items-center gap-3 bg-card py-2.5 transition-colors has-[a:hover]:bg-muted/30',
         isDragging && 'z-10 rounded-md shadow-md ring-1 ring-foreground/10',
       )}
     >
       <button
         type="button"
         ref={setActivatorNodeRef}
-        className="-ml-1.5 flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground/60 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing"
+        className="relative z-10 -ml-1.5 flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground/60 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing"
         aria-label={`Reorder ${envelope.name}`}
         {...attributes}
         {...listeners}
@@ -309,9 +302,13 @@ function EnvelopeRow({
         <GripVerticalIcon className="size-4" />
       </button>
       <div className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="min-w-0 truncate text-sm font-medium">
+        {/* Stretched link: the whole row opens the envelope's page. */}
+        <Link
+          href={`/envelopes/${envelope.id}`}
+          className="min-w-0 truncate rounded-sm text-sm font-medium after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+        >
           {envelope.name}
-        </span>
+        </Link>
         {envelope.isGoal && (
           <Badge
             variant="secondary"
@@ -343,54 +340,11 @@ function EnvelopeRow({
       >
         {formatCurrency(envelope.initialAmountMinor)}
       </span>
-      <EnvelopeMenu envelope={envelope} {...actions} />
     </li>
   );
 }
 
 /** Edit, archive or restore, and delete for one envelope. */
-function EnvelopeMenu({
-  envelope,
-  onEdit,
-  onArchive,
-  onDelete,
-}: { envelope: Envelope } & EnvelopeActions) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8 shrink-0 text-muted-foreground"
-            aria-label={`Actions for ${envelope.name}`}
-          />
-        }
-      >
-        <EllipsisIcon className="size-4" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-40">
-        <DropdownMenuItem onClick={() => onEdit(envelope)}>
-          <PencilIcon />
-          Edit
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onArchive(envelope)}>
-          {envelope.isArchived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
-          {envelope.isArchived ? 'Restore' : 'Archive'}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          variant="destructive"
-          onClick={() => onDelete(envelope)}
-        >
-          <Trash2Icon />
-          Delete
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
 /** Loading state shaped like a set card with `rows` envelope rows. */
 export function EnvelopeSetCardSkeleton({ rows }: { rows: number }) {
   return (
@@ -413,13 +367,12 @@ export function EnvelopeSetCardSkeleton({ rows }: { rows: number }) {
             <div
               // biome-ignore lint/suspicious/noArrayIndexKey: placeholders have no identity
               key={index}
-              className="flex h-[53px] items-center gap-3"
+              className="flex h-12 items-center gap-3"
             >
               <Skeleton className="size-4 rounded-sm" />
               <Skeleton className="h-3.5 w-28" />
               <Skeleton className="ml-auto hidden h-1 w-20 rounded-full sm:block" />
               <Skeleton className="ml-auto h-3.5 w-20 sm:ml-0 sm:w-24" />
-              <Skeleton className="size-8 rounded-md" />
             </div>
           ))}
         </div>

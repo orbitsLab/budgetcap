@@ -20,10 +20,9 @@ import {
   SelectValue,
 } from '@budgetcap/ui/components/select';
 import { toast } from '@budgetcap/ui/components/toast';
-import { PlusIcon } from '@budgetcap/ui/icons';
-import Link from 'next/link';
+import { MailIcon, PlusIcon } from '@budgetcap/ui/icons';
 import { useState } from 'react';
-import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DeleteDialog } from '@/components/danger-zone';
 import { EmptyState } from '@/components/empty-state';
 import {
   EnvelopeSetCard,
@@ -36,29 +35,18 @@ import { SummaryCardSkeleton } from '@/components/summary-card';
 import {
   useCreateEnvelope,
   useCreateEnvelopeSet,
-  useDeleteEnvelope,
   useDeleteEnvelopeSet,
-  useUpdateEnvelope,
   useUpdateEnvelopeSet,
 } from '@/hooks/use-budget';
 import {
-  type Envelope,
   type EnvelopeSetWithEnvelopes,
-  useServerBudget,
   useServerBudgetSummary,
   useServerEnvelopeSets,
 } from '@/hooks/use-server-budget';
-import {
-  currencySymbol,
-  formatCurrency,
-  fromMinor,
-  toMinor,
-} from '@/lib/currency';
+import { useServerTransactions } from '@/hooks/use-server-transactions';
+import { currencySymbol, toMinor } from '@/lib/currency';
+import { setDeleteEffects, transactionCount } from '@/lib/delete-effects';
 import { errorMessage } from '@/lib/errors';
-
-type EnvelopeFormState =
-  | { mode: 'create'; envelopeSetId: string }
-  | { mode: 'edit'; envelope: Envelope };
 
 export function EnvelopePageClient() {
   const setsQuery = useServerEnvelopeSets();
@@ -70,10 +58,7 @@ export function EnvelopePageClient() {
   const [selectedSetId, setSelectedSetId] = useState<string | null>(null);
   const createSet = useCreateEnvelopeSet();
   const updateSet = useUpdateEnvelopeSet();
-  const deleteSet = useDeleteEnvelopeSet();
   const createEnvelope = useCreateEnvelope();
-  const updateEnvelope = useUpdateEnvelope();
-  const deleteEnvelope = useDeleteEnvelope();
 
   const [setFormOpen, setSetFormOpen] = useState(false);
   const [editingSet, setEditingSet] = useState<EnvelopeSetWithEnvelopes | null>(
@@ -81,13 +66,8 @@ export function EnvelopePageClient() {
   );
   const [deletingSet, setDeletingSet] =
     useState<EnvelopeSetWithEnvelopes | null>(null);
-  const [envelopeForm, setEnvelopeForm] = useState<EnvelopeFormState | null>(
-    null,
-  );
-  const [deletingEnvelope, setDeletingEnvelope] = useState<Envelope | null>(
-    null,
-  );
-  const [archiving, setArchiving] = useState<Envelope | null>(null);
+  // Set the new envelope goes into while the add dialog is open.
+  const [newEnvelopeSetId, setNewEnvelopeSetId] = useState<string | null>(null);
 
   const sets = setsQuery.data ?? [];
   // A set picked in the summary legend; ignored once it is gone.
@@ -101,31 +81,6 @@ export function EnvelopePageClient() {
   function openEditSet(set: EnvelopeSetWithEnvelopes) {
     setEditingSet(set);
     setSetFormOpen(true);
-  }
-
-  /** Archives or restores an envelope; archiving is confirmed first. */
-  function handleArchive(envelope: Envelope) {
-    if (envelope.isArchived) setArchived(envelope, false);
-    else setArchiving(envelope);
-  }
-
-  function setArchived(envelope: Envelope, isArchived: boolean) {
-    updateEnvelope.mutate(
-      { envelopeId: envelope.id, isArchived },
-      {
-        onSuccess: () => {
-          setArchiving(null);
-          toast.add({
-            title: `${envelope.name} ${isArchived ? 'archived' : 'restored'}`,
-          });
-        },
-        onError: (error) =>
-          toast.add({
-            title: 'Could not update the envelope',
-            description: errorMessage(error),
-          }),
-      },
-    );
   }
 
   return (
@@ -144,12 +99,7 @@ export function EnvelopePageClient() {
               New set
             </Button>
             <Button
-              onClick={() =>
-                setEnvelopeForm({
-                  mode: 'create',
-                  envelopeSetId: sets[0]?.id ?? '',
-                })
-              }
+              onClick={() => setNewEnvelopeSetId(sets[0]?.id ?? '')}
               disabled={sets.length === 0}
             >
               <PlusIcon className="size-4" />
@@ -194,16 +144,9 @@ export function EnvelopePageClient() {
               <EnvelopeSetCard
                 key={set.id}
                 set={set}
-                onAddEnvelope={() =>
-                  setEnvelopeForm({ mode: 'create', envelopeSetId: set.id })
-                }
+                onAddEnvelope={() => setNewEnvelopeSetId(set.id)}
                 onEditSet={() => openEditSet(set)}
                 onDeleteSet={() => setDeletingSet(set)}
-                onEdit={(envelope) =>
-                  setEnvelopeForm({ mode: 'edit', envelope })
-                }
-                onArchive={handleArchive}
-                onDelete={setDeletingEnvelope}
               />
             ))}
           </div>
@@ -258,144 +201,86 @@ export function EnvelopePageClient() {
         }}
       />
 
-      <EnvelopeFormDialog
-        state={envelopeForm}
+      <NewEnvelopeDialog
+        envelopeSetId={newEnvelopeSetId}
         sets={sets}
-        onClose={() => setEnvelopeForm(null)}
-        isPending={
-          envelopeForm?.mode === 'edit'
-            ? updateEnvelope.isPending
-            : createEnvelope.isPending
-        }
-        onSubmit={(input) => {
-          if (envelopeForm?.mode === 'edit') {
-            updateEnvelope.mutate(
-              { envelopeId: envelopeForm.envelope.id, ...input },
-              {
-                onSuccess: () => {
-                  toast.add({ title: 'Envelope updated' });
-                  setEnvelopeForm(null);
-                },
-                onError: (error) =>
-                  toast.add({
-                    title: 'Could not update the envelope',
-                    description:
-                      error instanceof Error
-                        ? error.message
-                        : 'Please try again.',
-                  }),
-              },
-            );
-            return;
-          }
-
-          if (envelopeForm?.mode !== 'create') return;
+        onClose={() => setNewEnvelopeSetId(null)}
+        isPending={createEnvelope.isPending}
+        onSubmit={(input) =>
           createEnvelope.mutate(input, {
             onSuccess: () => {
               toast.add({ title: 'Envelope created' });
-              setEnvelopeForm(null);
+              setNewEnvelopeSetId(null);
             },
             onError: (error) =>
               toast.add({
                 title: 'Could not create the envelope',
                 description: errorMessage(error),
               }),
-          });
-        }}
+          })
+        }
       />
 
-      <ArchiveEnvelopeDialog
-        envelope={archiving}
-        isPending={updateEnvelope.isPending}
-        onClose={() => setArchiving(null)}
-        onConfirm={(envelope) => setArchived(envelope, true)}
-      />
+      {deletingSet && (
+        <DeleteSetDialog
+          set={deletingSet}
+          onClose={() => setDeletingSet(null)}
+        />
+      )}
+    </div>
+  );
+}
 
-      <ConfirmDialog
-        open={deletingSet !== null}
-        onOpenChange={(open) => !open && setDeletingSet(null)}
-        title={`Delete ${deletingSet?.name ?? 'envelope set'}?`}
-        description="The set and every envelope and allocation inside it will be deleted."
-        confirmLabel="Delete set"
-        isPending={deleteSet.isPending}
-        onConfirm={() => {
-          if (!deletingSet) return;
-          deleteSet.mutate(deletingSet.id, {
+/**
+ * Deletes an envelope set. With no transactions in its envelopes it is a
+ * single confirm; otherwise it takes the three Danger zone steps.
+ */
+function DeleteSetDialog({
+  set,
+  onClose,
+}: {
+  set: EnvelopeSetWithEnvelopes;
+  onClose: () => void;
+}) {
+  const transactionsQuery = useServerTransactions();
+  const deleteSet = useDeleteEnvelopeSet();
+
+  const envelopeIds = new Set(set.envelopes.map((envelope) => envelope.id));
+  const transactions = (transactionsQuery.data ?? []).filter(
+    (t) =>
+      (t.envelopeId !== null && envelopeIds.has(t.envelopeId)) ||
+      (t.toEnvelopeId !== null && envelopeIds.has(t.toEnvelopeId)),
+  );
+  const envelopes = `${envelopeIds.size} ${envelopeIds.size === 1 ? 'envelope' : 'envelopes'}`;
+
+  return (
+    <DeleteDialog
+      // Opens once the transactions are in, so it picks the right flow.
+      open={!transactionsQuery.isPending}
+      onOpenChange={(open) => !open && onClose()}
+      noun="envelope set"
+      name={set.name}
+      icon={<MailIcon />}
+      stats={`${envelopes} · ${transactionCount(transactions.length)}`}
+      transactionCount={transactions.length}
+      effects={setDeleteEffects(set.name, envelopeIds, transactions)}
+      isPending={deleteSet.isPending}
+      onConfirm={(withTransactions) =>
+        deleteSet.mutate(
+          { envelopeSetId: set.id, withTransactions },
+          {
             onSuccess: () => {
-              toast.add({ title: 'Envelope set deleted' });
-              setDeletingSet(null);
+              toast.add({ title: `${set.name} deleted` });
+              onClose();
             },
             onError: (error) =>
               toast.add({
                 title: 'Could not delete the set',
                 description: errorMessage(error),
               }),
-          });
-        }}
-      />
-
-      <ConfirmDialog
-        open={deletingEnvelope !== null}
-        onOpenChange={(open) => !open && setDeletingEnvelope(null)}
-        title={`Delete ${deletingEnvelope?.name ?? 'envelope'}?`}
-        description="The envelope and its allocations will be deleted. Transactions that referenced it keep their history but lose the envelope link."
-        confirmLabel="Delete envelope"
-        isPending={deleteEnvelope.isPending}
-        onConfirm={() => {
-          if (!deletingEnvelope) return;
-          deleteEnvelope.mutate(deletingEnvelope.id, {
-            onSuccess: () => {
-              toast.add({ title: 'Envelope deleted' });
-              setDeletingEnvelope(null);
-            },
-            onError: (error) =>
-              toast.add({
-                title: 'Could not delete the envelope',
-                description: errorMessage(error),
-              }),
-          });
-        }}
-      />
-    </div>
-  );
-}
-
-/**
- * Confirms archiving an envelope, warning when this month's budget still
- * has money in it.
- */
-function ArchiveEnvelopeDialog({
-  envelope,
-  isPending,
-  onClose,
-  onConfirm,
-}: {
-  envelope: Envelope | null;
-  isPending: boolean;
-  onClose: () => void;
-  onConfirm: (envelope: Envelope) => void;
-}) {
-  const budgetQuery = useServerBudget();
-  const balance =
-    budgetQuery.data
-      ?.flatMap((set) => set.envelopes)
-      .find((item) => item.id === envelope?.id)?.availableMinor ?? 0;
-  const keepsHistory =
-    'Past months keep its history, and you can restore it any time.';
-
-  return (
-    <ConfirmDialog
-      open={envelope !== null}
-      onOpenChange={(open) => !open && onClose()}
-      title={`Archive ${envelope?.name ?? 'envelope'}?`}
-      description={
-        balance === 0
-          ? `It leaves your pickers and the monthly fill. ${keepsHistory}`
-          : `It still has ${formatCurrency(balance)}. Move that money to another envelope on the Transfers page first, or it stays listed on the Budget page under this envelope. ${keepsHistory}`
+          },
+        )
       }
-      confirmLabel="Archive"
-      isPending={isPending}
-      onConfirm={() => envelope && onConfirm(envelope)}
     />
   );
 }
@@ -484,60 +369,37 @@ function SetForm({
   );
 }
 
-function EnvelopeFormDialog({
-  state,
+function NewEnvelopeDialog({
+  envelopeSetId,
   sets,
   onClose,
   isPending,
   onSubmit,
 }: {
-  state: EnvelopeFormState | null;
+  /** Set picked for the new envelope; the dialog is open while set. */
+  envelopeSetId: string | null;
   sets: EnvelopeSetWithEnvelopes[];
   onClose: () => void;
   isPending: boolean;
-  onSubmit: (input: {
-    name: string;
-    envelopeSetId: string;
-    initialAmountMinor: number;
-  }) => void;
+  onSubmit: (input: EnvelopeInput) => void;
 }) {
-  const envelope = state?.mode === 'edit' ? state.envelope : null;
-
   return (
-    <Dialog open={state !== null} onOpenChange={(open) => !open && onClose()}>
+    <Dialog
+      open={envelopeSetId !== null}
+      onOpenChange={(open) => !open && onClose()}
+    >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>
-            {envelope ? 'Edit envelope' : 'New envelope'}
-          </DialogTitle>
+          <DialogTitle>New envelope</DialogTitle>
           <DialogDescription>
-            {envelope?.isGoal ? (
-              <>
-                This is a goal. Change its target and deadline on the{' '}
-                <Link
-                  href="/goals"
-                  className="font-medium text-accent-foreground underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
-                >
-                  Goals page
-                </Link>
-                .
-              </>
-            ) : (
-              'Envelopes hold the money allocated to one category.'
-            )}
+            Envelopes hold the money allocated to one category.
           </DialogDescription>
         </DialogHeader>
-        {state && (
+        {envelopeSetId !== null && (
           <EnvelopeForm
-            key={envelope?.id ?? 'new'}
-            initialName={envelope?.name ?? ''}
-            initialSetId={
-              envelope?.envelopeSetId ??
-              (state.mode === 'create' ? state.envelopeSetId : '')
-            }
-            initialAmount={
-              envelope ? fromMinor(envelope.initialAmountMinor) : '0'
-            }
+            initialName=""
+            initialSetId={envelopeSetId}
+            initialAmount="0"
             sets={sets}
             isPending={isPending}
             onCancel={onClose}
@@ -549,7 +411,18 @@ function EnvelopeFormDialog({
   );
 }
 
-function EnvelopeForm({
+/** Fields saved for an envelope by {@link EnvelopeForm}. */
+export interface EnvelopeInput {
+  name: string;
+  envelopeSetId: string;
+  initialAmountMinor: number;
+}
+
+/**
+ * An envelope's name, set and default fill. In a dialog it has Cancel and
+ * Save; without `onCancel` it shows only Save, for a page that keeps it open.
+ */
+export function EnvelopeForm({
   initialName,
   initialSetId,
   initialAmount,
@@ -563,12 +436,8 @@ function EnvelopeForm({
   initialAmount: string;
   sets: EnvelopeSetWithEnvelopes[];
   isPending: boolean;
-  onSubmit: (input: {
-    name: string;
-    envelopeSetId: string;
-    initialAmountMinor: number;
-  }) => void;
-  onCancel: () => void;
+  onSubmit: (input: EnvelopeInput) => void;
+  onCancel?: () => void;
 }) {
   const [name, setName] = useState(initialName);
   const [setId, setSetId] = useState(initialSetId);
@@ -579,6 +448,12 @@ function EnvelopeForm({
     setId !== '' &&
     !Number.isNaN(amountMinor) &&
     amountMinor >= 0;
+
+  const submit = (
+    <Button type="submit" disabled={!valid || isPending}>
+      {isPending ? 'Saving…' : 'Save'}
+    </Button>
+  );
 
   return (
     <form
@@ -637,14 +512,16 @@ function EnvelopeForm({
         />
       </div>
 
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!valid || isPending}>
-          {isPending ? 'Saving…' : 'Save'}
-        </Button>
-      </DialogFooter>
+      {onCancel ? (
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onCancel}>
+            Cancel
+          </Button>
+          {submit}
+        </DialogFooter>
+      ) : (
+        <div className="flex justify-end">{submit}</div>
+      )}
     </form>
   );
 }

@@ -148,15 +148,29 @@ export function useUpdateEnvelope() {
 }
 
 /**
- * Permanently delete an envelope; its transactions lose their envelope link
+ * Permanently delete an envelope. The API refuses while transactions reference
+ * it unless `withTransactions` is set, which deletes those transactions too.
  */
 export function useDeleteEnvelope() {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: (envelopeId: string) =>
-      api.delete(`/api/envelopes/${envelopeId}`),
-    onSuccess: () => invalidateEnvelopeData(qc),
+    mutationFn: ({
+      envelopeId,
+      withTransactions = false,
+    }: {
+      envelopeId: string;
+      withTransactions?: boolean;
+    }) =>
+      api.delete(
+        `/api/envelopes/${envelopeId}${withTransactions ? '?withTransactions=true' : ''}`,
+      ),
+    onSuccess: () => {
+      invalidateEnvelopeData(qc);
+      // Deleted expenses change account balances and card amounts owed.
+      qc.invalidateQueries({ queryKey: queryKeys.accounts.all() });
+      qc.invalidateQueries({ queryKey: queryKeys.creditCards.all() });
+    },
   });
 }
 
@@ -208,15 +222,30 @@ export function useUpdateEnvelopeSet() {
 }
 
 /**
- * Delete an envelope set and its envelopes
+ * Delete an envelope set and its envelopes. The API refuses while transactions
+ * reference its envelopes unless `withTransactions` is set, which deletes
+ * those transactions too.
  */
 export function useDeleteEnvelopeSet() {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: (envelopeSetId: string) =>
-      api.delete(`/api/envelope-sets/${envelopeSetId}`),
-    onSuccess: () => invalidateEnvelopeData(qc),
+    mutationFn: ({
+      envelopeSetId,
+      withTransactions = false,
+    }: {
+      envelopeSetId: string;
+      withTransactions?: boolean;
+    }) =>
+      api.delete(
+        `/api/envelope-sets/${envelopeSetId}${withTransactions ? '?withTransactions=true' : ''}`,
+      ),
+    onSuccess: () => {
+      invalidateEnvelopeData(qc);
+      // Deleted expenses change account balances and card amounts owed.
+      qc.invalidateQueries({ queryKey: queryKeys.accounts.all() });
+      qc.invalidateQueries({ queryKey: queryKeys.creditCards.all() });
+    },
   });
 }
 

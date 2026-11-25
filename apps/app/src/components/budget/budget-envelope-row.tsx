@@ -74,9 +74,8 @@ export function BudgetEnvelopeRow({
       <div className="col-span-2 min-w-0 space-y-2 sm:col-span-1">
         <div className="flex min-w-0 items-center gap-2">
           <Link
-            href={`/transactions?envelope=${envelope.id}&month=${month}`}
+            href={`/${envelope.isGoal ? 'goals' : 'envelopes'}/${envelope.id}`}
             className="min-w-0 truncate text-sm font-medium underline-offset-4 hover:text-accent-foreground hover:underline focus-visible:underline focus-visible:outline-none"
-            title={`See ${envelope.name} transactions in ${formatMonthKey(month)}`}
           >
             {envelope.name}
           </Link>

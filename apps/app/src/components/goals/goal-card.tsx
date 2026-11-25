@@ -3,23 +3,9 @@
 import { Badge } from '@budgetcap/ui/components/badge';
 import { Button } from '@budgetcap/ui/components/button';
 import { Card } from '@budgetcap/ui/components/card';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@budgetcap/ui/components/dropdown-menu';
 import { Progress } from '@budgetcap/ui/components/progress';
 import { Skeleton } from '@budgetcap/ui/components/skeleton';
-import {
-  CalendarIcon,
-  EllipsisIcon,
-  PencilIcon,
-  PlusIcon,
-  TargetIcon,
-  Trash2Icon,
-} from '@budgetcap/ui/icons';
+import { CalendarIcon, PlusIcon, TargetIcon } from '@budgetcap/ui/icons';
 import { cn } from '@budgetcap/ui/lib/utils';
 import Link from 'next/link';
 import type { EnvelopeWithData } from '@/hooks/use-budget';
@@ -49,18 +35,14 @@ const statusBadge: Record<
 
 /**
  * One savings goal: saved against the target, what is still to go, the
- * deadline, a plain-language forecast and the add-funds action. Edit and
- * delete sit in the card's menu.
+ * deadline, a plain-language forecast and the add-funds action. The card
+ * opens the goal's page, where it is edited or deleted.
  */
 export function GoalCard({
   goal,
-  onEdit,
-  onDelete,
   onFund,
 }: {
   goal: GoalEnvelope;
-  onEdit: () => void;
-  onDelete: () => void;
   onFund: () => void;
 }) {
   const progress = goalProgress(goal);
@@ -69,16 +51,17 @@ export function GoalCard({
   const reached = progress.status === 'reached';
 
   return (
-    <Card className="gap-0 p-0">
+    <Card className="relative gap-0 p-0 transition-[background-color,box-shadow] has-[a:hover]:bg-muted/20 has-[a:hover]:ring-foreground/20">
       <div className="flex items-center gap-3 px-5 pt-5">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-accent-foreground ring-1 ring-primary/15">
           <TargetIcon className="size-4" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="truncate font-medium">
+            {/* Stretched link: the whole card opens the goal's page. */}
             <Link
-              href={`/transactions?envelope=${goal.id}`}
-              className="rounded-sm underline-offset-4 hover:text-accent-foreground hover:underline focus-visible:underline focus-visible:outline-none"
+              href={`/goals/${goal.id}`}
+              className="rounded-sm after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
             >
               {goal.name}
             </Link>
@@ -87,38 +70,14 @@ export function GoalCard({
             {goal.setName}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {badge && (
-            <Badge variant="secondary" className={badge.className}>
-              {badge.label}
-            </Badge>
-          )}
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 text-muted-foreground"
-                  aria-label={`Actions for ${goal.name}`}
-                />
-              }
-            >
-              <EllipsisIcon className="size-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-44">
-              <DropdownMenuItem onClick={onEdit}>
-                <PencilIcon />
-                Edit
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onClick={onDelete}>
-                <Trash2Icon />
-                Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+        {badge && (
+          <Badge
+            variant="secondary"
+            className={cn('shrink-0', badge.className)}
+          >
+            {badge.label}
+          </Badge>
+        )}
       </div>
 
       <div className="space-y-3 px-5 pt-5">
@@ -183,24 +142,12 @@ export function GoalCard({
               ? 'Target reached. Spend it or raise the target.'
               : (progress.forecast?.message ??
                 'Set a target to track this goal.')}
-            {overdue && (
-              <>
-                {' '}
-                <button
-                  type="button"
-                  onClick={onEdit}
-                  className="font-medium text-accent-foreground underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
-                >
-                  Move the deadline
-                </button>
-              </>
-            )}
           </span>
         </p>
         <Button
           variant="outline"
           size="sm"
-          className="w-full text-accent-foreground hover:bg-primary/10 hover:text-accent-foreground"
+          className="relative z-10 w-full text-accent-foreground hover:bg-primary/10 hover:text-accent-foreground"
           onClick={onFund}
         >
           <PlusIcon className="size-3.5" />
@@ -221,7 +168,6 @@ export function GoalCardSkeleton() {
           <Skeleton className="h-4 w-32" />
           <Skeleton className="h-3 w-24" />
         </div>
-        <Skeleton className="size-8 rounded-md" />
       </div>
       <div className="space-y-3 px-5 pt-5">
         <div className="flex items-end justify-between">

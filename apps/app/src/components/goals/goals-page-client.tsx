@@ -22,8 +22,8 @@ import {
 } from '@budgetcap/ui/components/select';
 import { toast } from '@budgetcap/ui/components/toast';
 import { PlusIcon } from '@budgetcap/ui/icons';
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import {
@@ -31,38 +31,26 @@ import {
   GoalCardSkeleton,
   type GoalEnvelope,
 } from '@/components/goals/goal-card';
+import {
+  AddFundsDialog,
+  MonthlyAmountField,
+  toDeadline,
+} from '@/components/goals/goal-forms';
 import { GoalsSummary } from '@/components/goals/goals-summary';
+import { InactiveSection } from '@/components/inactive-section';
 import { PageHeader } from '@/components/page-header';
 import { SummaryCardSkeleton } from '@/components/summary-card';
 import type { EnvelopeSetWithData } from '@/hooks/use-budget';
+import { useCreateEnvelope } from '@/hooks/use-budget';
 import {
-  useCreateEnvelope,
-  useDeleteEnvelope,
-  useUpdateAllocation,
-  useUpdateEnvelope,
-} from '@/hooks/use-budget';
-import { useServerBudget } from '@/hooks/use-server-budget';
-import {
-  currencySymbol,
-  formatCurrency,
-  fromMinor,
-  getLocale,
-  quickAmounts,
-  toMinor,
-} from '@/lib/currency';
-import { toNoonIso } from '@/lib/dates';
+  useServerBudget,
+  useServerEnvelopeSets,
+} from '@/hooks/use-server-budget';
+import { currencySymbol, getLocale, toMinor } from '@/lib/currency';
 import { errorMessage } from '@/lib/errors';
 import { type GoalStatus, goalProgress, monthlyNeeded } from '@/lib/goals';
 
 const goalSkeletons = ['goal-1', 'goal-2', 'goal-3'];
-
-function toDeadline(value: string): string | null {
-  return value ? toNoonIso(value) : null;
-}
-
-function dateInputValue(deadline: string | null): string {
-  return deadline ? deadline.slice(0, 10) : '';
-}
 
 export function GoalsPageClient() {
   const now = new Date();
@@ -71,13 +59,8 @@ export function GoalsPageClient() {
 
   const budgetQuery = useServerBudget(month, year);
   const createEnvelope = useCreateEnvelope();
-  const updateEnvelope = useUpdateEnvelope();
-  const deleteEnvelope = useDeleteEnvelope();
-  const updateAllocation = useUpdateAllocation();
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [editing, setEditing] = useState<GoalEnvelope | null>(null);
-  const [deleting, setDeleting] = useState<GoalEnvelope | null>(null);
   const [funding, setFunding] = useState<GoalEnvelope | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<GoalStatus | null>(null);
 
@@ -87,11 +70,22 @@ export function GoalsPageClient() {
       sets
         .flatMap((set) =>
           set.envelopes
-            .filter((envelope) => envelope.isGoal)
+            .filter((envelope) => envelope.isGoal && !envelope.isArchived)
             .map((envelope) => ({ ...envelope, setName: set.name })),
         )
         .sort((a, b) => a.name.localeCompare(b.name)),
     [sets],
+  );
+
+  // Archived goals come from the envelope list, which keeps idle ones too.
+  const envelopeSetsQuery = useServerEnvelopeSets();
+  const archivedGoals = useMemo(
+    () =>
+      (envelopeSetsQuery.data ?? [])
+        .flatMap((set) => set.envelopes)
+        .filter((envelope) => envelope.isGoal && envelope.isArchived)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [envelopeSetsQuery.data],
   );
 
   // Goals with the status picked in the summary legend, or all of them.
@@ -159,13 +153,32 @@ export function GoalsPageClient() {
               <GoalCard
                 key={goal.id}
                 goal={goal}
-                onEdit={() => setEditing(goal)}
-                onDelete={() => setDeleting(goal)}
                 onFund={() => setFunding(goal)}
               />
             ))}
           </div>
         </>
+      )}
+
+      {!budgetQuery.isPending && archivedGoals.length > 0 && (
+        <InactiveSection
+          label="Archived"
+          count={archivedGoals.length}
+          description="Left out of your pickers and the monthly fill. Open one to restore it."
+        >
+          <ul className="divide-y rounded-xl border bg-card">
+            {archivedGoals.map((goal) => (
+              <li key={goal.id}>
+                <Link
+                  href={`/goals/${goal.id}`}
+                  className="block truncate px-4 py-3 text-sm text-muted-foreground hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  {goal.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </InactiveSection>
       )}
 
       <NewGoalDialog
@@ -188,92 +201,7 @@ export function GoalsPageClient() {
         }
       />
 
-      <EditGoalDialog
-        goal={editing}
-        onClose={() => setEditing(null)}
-        isPending={updateEnvelope.isPending}
-        onSave={(input) => {
-          if (!editing) return;
-          updateEnvelope.mutate(
-            { envelopeId: editing.id, ...input },
-            {
-              onSuccess: () => {
-                toast.add({ title: 'Goal updated' });
-                setEditing(null);
-              },
-              onError: (error) =>
-                toast.add({
-                  title: 'Could not update the goal',
-                  description:
-                    error instanceof Error
-                      ? error.message
-                      : 'Please try again.',
-                }),
-            },
-          );
-        }}
-      />
-
-      <ConfirmDialog
-        open={deleting !== null}
-        onOpenChange={(open) => {
-          if (!open) setDeleting(null);
-        }}
-        title="Delete goal?"
-        description={`Deleting ${deleting?.name ?? 'this goal'} removes the envelope and its allocations. Its transactions become uncategorised. This cannot be undone.`}
-        confirmLabel="Delete goal"
-        isPending={deleteEnvelope.isPending}
-        onConfirm={() => {
-          if (!deleting) return;
-          deleteEnvelope.mutate(deleting.id, {
-            onSuccess: () => {
-              toast.add({ title: 'Goal deleted' });
-              setDeleting(null);
-            },
-            onError: (error) =>
-              toast.add({
-                title: 'Could not delete the goal',
-                description: errorMessage(error),
-              }),
-          });
-        }}
-      />
-
-      <AddFundsDialog
-        goal={funding}
-        onClose={() => setFunding(null)}
-        month={month}
-        year={year}
-        isPending={updateAllocation.isPending}
-        onAdd={(amountMinor) => {
-          if (!funding) return;
-          updateAllocation.mutate(
-            {
-              envelopeId: funding.id,
-              month,
-              year,
-              amountMinor: funding.allocatedMinor + amountMinor,
-            },
-            {
-              onSuccess: () => {
-                toast.add({
-                  title: 'Funds allocated',
-                  description: `${formatCurrency(amountMinor)} added to ${funding.name}.`,
-                });
-                setFunding(null);
-              },
-              onError: (error) =>
-                toast.add({
-                  title: 'Could not add funds',
-                  description:
-                    error instanceof Error
-                      ? error.message
-                      : 'Please try again.',
-                }),
-            },
-          );
-        }}
-      />
+      <AddFundsDialog goal={funding} onClose={() => setFunding(null)} />
     </div>
   );
 }
@@ -429,323 +357,6 @@ function NewGoalForm({
         </Button>
         <Button type="submit" disabled={!valid || isPending}>
           {isPending ? 'Creating…' : 'Create goal'}
-        </Button>
-      </DialogFooter>
-    </form>
-  );
-}
-
-function EditGoalDialog({
-  goal,
-  onClose,
-  isPending,
-  onSave,
-}: {
-  goal: GoalEnvelope | null;
-  onClose: () => void;
-  isPending: boolean;
-  onSave: (input: {
-    name: string;
-    goalAmountMinor: number;
-    goalDeadline: string | null;
-    initialAmountMinor: number;
-  }) => void;
-}) {
-  return (
-    <Dialog open={goal !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Edit goal</DialogTitle>
-          <DialogDescription>
-            Update the target, deadline or monthly amount.
-          </DialogDescription>
-        </DialogHeader>
-        {goal && (
-          <EditGoalForm
-            key={goal.id}
-            goal={goal}
-            isPending={isPending}
-            onSave={onSave}
-            onCancel={onClose}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function EditGoalForm({
-  goal,
-  isPending,
-  onSave,
-  onCancel,
-}: {
-  goal: GoalEnvelope;
-  isPending: boolean;
-  onSave: (input: {
-    name: string;
-    goalAmountMinor: number;
-    goalDeadline: string | null;
-    initialAmountMinor: number;
-  }) => void;
-  onCancel: () => void;
-}) {
-  const [name, setName] = useState(goal.name);
-  const [target, setTarget] = useState(
-    goal.goalAmountMinor ? fromMinor(goal.goalAmountMinor) : '',
-  );
-  const [deadline, setDeadline] = useState(dateInputValue(goal.goalDeadline));
-  const [monthly, setMonthly] = useState(
-    goal.initialAmountMinor ? fromMinor(goal.initialAmountMinor) : '',
-  );
-
-  const targetMinor = toMinor(target);
-  const monthlyMinor = monthly.trim() === '' ? 0 : toMinor(monthly);
-  const suggested = monthlyNeeded(
-    targetMinor - Math.max(goal.availableMinor, 0),
-    deadline || null,
-  );
-  const valid =
-    name.trim() !== '' && targetMinor > 0 && !Number.isNaN(monthlyMinor);
-
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!valid) return;
-        onSave({
-          name: name.trim(),
-          goalAmountMinor: targetMinor,
-          goalDeadline: toDeadline(deadline),
-          initialAmountMinor: monthlyMinor,
-        });
-      }}
-      className="space-y-4"
-    >
-      <div className="grid gap-2">
-        <Label htmlFor="edit-goal-name">Goal name</Label>
-        <Input
-          id="edit-goal-name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-        />
-      </div>
-
-      <div className="grid gap-2">
-        <Label htmlFor="edit-goal-target">
-          Target amount ({currencySymbol()})
-        </Label>
-        <NumberInput
-          id="edit-goal-target"
-          value={target}
-          onChange={(e) => setTarget(e.target.value)}
-          required
-        />
-      </div>
-
-      <div className="grid gap-2">
-        <Label htmlFor="edit-goal-deadline">Deadline (optional)</Label>
-        <DatePicker
-          locale={getLocale()}
-          id="edit-goal-deadline"
-          value={deadline}
-          onChange={setDeadline}
-          placeholder="Pick a deadline"
-        />
-      </div>
-
-      <MonthlyAmountField
-        id="edit-goal-monthly"
-        value={monthly}
-        onChange={setMonthly}
-        suggestedMinor={suggested}
-      />
-
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!valid || isPending}>
-          {isPending ? 'Saving…' : 'Save changes'}
-        </Button>
-      </DialogFooter>
-    </form>
-  );
-}
-
-/**
- * Monthly amount for a goal, used by "Fill from defaults" on the Budget page.
- * Offers the amount that meets the deadline when one is set.
- */
-function MonthlyAmountField({
-  id,
-  value,
-  onChange,
-  suggestedMinor,
-}: {
-  id: string;
-  value: string;
-  onChange: (value: string) => void;
-  suggestedMinor: number | null;
-}) {
-  const suggestedValue =
-    suggestedMinor !== null ? fromMinor(suggestedMinor) : null;
-
-  return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>Monthly amount ({currencySymbol()}, optional)</Label>
-      <NumberInput
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="0.00"
-        aria-describedby={`${id}-hint`}
-      />
-      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-        {suggestedMinor !== null && suggestedValue !== value ? (
-          <>
-            {formatCurrency(suggestedMinor)}/month makes the deadline.{' '}
-            <button
-              type="button"
-              className="rounded-sm font-medium text-accent-foreground underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
-              onClick={() => onChange(suggestedValue ?? '')}
-            >
-              Use it
-            </button>
-          </>
-        ) : (
-          'Budgeted into this goal each month when you fill from defaults.'
-        )}
-      </p>
-    </div>
-  );
-}
-
-function AddFundsDialog({
-  goal,
-  onClose,
-  month,
-  year,
-  isPending,
-  onAdd,
-}: {
-  goal: GoalEnvelope | null;
-  onClose: () => void;
-  month: number;
-  year: number;
-  isPending: boolean;
-  onAdd: (amountMinor: number) => void;
-}) {
-  return (
-    <Dialog open={goal !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Add funds to {goal?.name}</DialogTitle>
-          <DialogDescription>
-            Adds to the allocation for{' '}
-            {new Date(year, month - 1).toLocaleDateString(getLocale(), {
-              month: 'long',
-              year: 'numeric',
-            })}
-            . Progress counts the money left in this goal, so spending from it
-            lowers progress.
-          </DialogDescription>
-        </DialogHeader>
-        {goal && (
-          <AddFundsForm
-            key={goal.id}
-            goal={goal}
-            isPending={isPending}
-            onAdd={onAdd}
-            onCancel={onClose}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function AddFundsForm({
-  goal,
-  isPending,
-  onAdd,
-  onCancel,
-}: {
-  goal: GoalEnvelope;
-  isPending: boolean;
-  onAdd: (amountMinor: number) => void;
-  onCancel: () => void;
-}) {
-  const [amount, setAmount] = useState('');
-  const amountMinor = toMinor(amount);
-  const valid = amountMinor > 0;
-  const remaining =
-    (goal.goalAmountMinor ?? 0) - Math.max(goal.availableMinor, 0);
-
-  // Quick amounts: the two largest round figures, the monthly default and
-  // what is left.
-  const quickPicks = [
-    ...quickAmounts()
-      .slice(-2)
-      .map((amount) => ({
-        label: formatCurrency(toMinor(amount)),
-        minor: toMinor(amount),
-      })),
-    ...(goal.initialAmountMinor > 0
-      ? [
-          {
-            label: `Monthly ${formatCurrency(goal.initialAmountMinor)}`,
-            minor: goal.initialAmountMinor,
-          },
-        ]
-      : []),
-    ...(remaining > 0
-      ? [{ label: `The rest ${formatCurrency(remaining)}`, minor: remaining }]
-      : []),
-  ];
-
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!valid) return;
-        onAdd(amountMinor);
-      }}
-      className="space-y-4"
-    >
-      <div className="grid gap-2">
-        <Label htmlFor="goal-funds">Amount ({currencySymbol()})</Label>
-        <NumberInput
-          id="goal-funds"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          placeholder="0.00"
-          autoFocus
-          required
-        />
-        <div className="flex flex-wrap gap-1.5">
-          {quickPicks.map((quick) => (
-            <Button
-              key={quick.label}
-              type="button"
-              variant="outline"
-              size="xs"
-              aria-pressed={amountMinor === quick.minor}
-              className="tabular-nums aria-pressed:border-primary aria-pressed:bg-primary/10"
-              onClick={() => setAmount(fromMinor(quick.minor))}
-            >
-              {quick.label}
-            </Button>
-          ))}
-        </div>
-      </div>
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={!valid || isPending}>
-          {isPending ? 'Adding…' : 'Add funds'}
         </Button>
       </DialogFooter>
     </form>
