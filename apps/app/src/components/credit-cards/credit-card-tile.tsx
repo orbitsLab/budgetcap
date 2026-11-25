@@ -59,7 +59,8 @@ export function UsageBar({
 
 /**
  * One credit card in the grid, drawn like the real card, with how much of
- * its limit is used. The whole tile opens the card's own page.
+ * its limit is used, drawn in grey when inactive. The whole tile opens the
+ * card's own page.
  */
 export function CreditCardTile({ card }: { card: ServerCreditCard }) {
   const usage = cardUsage(card);
@@ -72,10 +73,16 @@ export function CreditCardTile({ card }: { card: ServerCreditCard }) {
     >
       <CardFace
         card={card}
-        className="transition-[translate,box-shadow] duration-300 ease-out group-hover:shadow-[0_20px_40px_-18px_rgb(0_0_0/0.6)] motion-safe:group-hover:-translate-y-1"
+        className={cn(
+          'transition-[translate,box-shadow] duration-300 ease-out group-hover:shadow-[0_20px_40px_-18px_rgb(0_0_0/0.6)] motion-safe:group-hover:-translate-y-1',
+          !card.isActive && 'grayscale',
+        )}
       />
       <div className="space-y-2 px-1">
         <div className="flex flex-col gap-0.5 text-xs tabular-nums">
+          {!card.isActive && (
+            <span className="font-medium text-muted-foreground">Inactive</span>
+          )}
           <span className={cn('font-medium', style.text)}>
             {formatPercent(usage.percent)} used · {style.label}
           </span>

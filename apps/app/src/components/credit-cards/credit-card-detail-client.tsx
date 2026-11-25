@@ -11,12 +11,11 @@ import {
 } from '@budgetcap/ui/components/card';
 import { Skeleton } from '@budgetcap/ui/components/skeleton';
 import { toast } from '@budgetcap/ui/components/toast';
-import { ArrowLeftIcon, Trash2Icon } from '@budgetcap/ui/icons';
+import { ArrowLeftIcon, CreditCardIcon } from '@budgetcap/ui/icons';
 import { cn } from '@budgetcap/ui/lib/utils';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CardAdvice, cardTips } from '@/components/credit-cards/card-advice';
 import {
   CardFace,
@@ -26,6 +25,11 @@ import {
 import { CreditCardForm } from '@/components/credit-cards/credit-card-dialog';
 import { UsageBar } from '@/components/credit-cards/credit-card-tile';
 import { PayCardDialog } from '@/components/credit-cards/pay-card-dialog';
+import {
+  DangerZone,
+  DangerZoneRow,
+  DeleteDialog,
+} from '@/components/danger-zone';
 import { OverviewCardHeader } from '@/components/dashboard/overview-card-header';
 import { TransactionRow } from '@/components/dashboard/recent-transactions';
 import { EmptyState } from '@/components/empty-state';
@@ -36,6 +40,7 @@ import {
   type ServerCreditCard,
   useDeleteCreditCard,
   useServerCreditCards,
+  useSetCreditCardActive,
 } from '@/hooks/use-server-credit-cards';
 import {
   type ServerTransaction,
@@ -51,6 +56,7 @@ import {
   usageBandStyle,
 } from '@/lib/credit-cards';
 import { formatCurrency } from '@/lib/currency';
+import { cardDeleteEffects, transactionCount } from '@/lib/delete-effects';
 import { errorMessage } from '@/lib/errors';
 import { formatPercent } from '@/lib/percent';
 import { formatTransactionDate } from '@/lib/transactions';
@@ -126,11 +132,17 @@ function CardDetail({
     <div className="flex flex-col gap-6">
       <PageHeader
         title={card.name}
-        description={`${cardBrandLabel(card.brand)} credit card${card.lastFour ? ` ending in ${card.lastFour}` : ''}`}
+        description={`${cardBrandLabel(card.brand)} credit card${card.lastFour ? ` ending in ${card.lastFour}` : ''}${card.isActive ? '' : ' · Inactive'}`}
       />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 2xl:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]">
-        <CardFace card={card} className="mx-auto max-w-md lg:max-w-none" />
+        <CardFace
+          card={card}
+          className={cn(
+            'mx-auto max-w-md lg:max-w-none',
+            !card.isActive && 'grayscale',
+          )}
+        />
         <UsagePanel card={card} onPay={() => setPayOpen(true)} />
       </div>
 
@@ -192,9 +204,10 @@ function CardDetail({
 
       <CardAdvice tips={cardTips([card], undefined)} />
 
-      <DeleteCard
+      <CardDangerZone
         card={card}
-        transactionCount={activityPending ? null : activity.length}
+        transactions={activity}
+        transactionsPending={activityPending}
       />
 
       <PayCardDialog card={card} open={payOpen} onOpenChange={setPayOpen} />
@@ -297,64 +310,99 @@ function UsagePanel({
 }
 
 /**
- * Deletes the card and returns to the card list. Cards with transactions
- * cannot be deleted; `transactionCount` is null while they load.
+ * Make the card inactive or active again, and delete it. Deleting a card with
+ * transactions deletes those too, after three confirmations.
  */
-function DeleteCard({
+function CardDangerZone({
   card,
-  transactionCount,
+  transactions,
+  transactionsPending,
 }: {
   card: ServerCreditCard;
-  transactionCount: number | null;
+  transactions: ServerTransaction[];
+  transactionsPending: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const setCardActive = useSetCreditCardActive();
   const deleteCard = useDeleteCreditCard();
   const router = useRouter();
-  const blocked = transactionCount !== 0;
+  const count = transactions.length;
+
+  function setActive(isActive: boolean) {
+    setCardActive.mutate(
+      { id: card.id, isActive },
+      {
+        onSuccess: () =>
+          toast.add({
+            title: `${card.name} is now ${isActive ? 'active' : 'inactive'}`,
+          }),
+        onError: (error) =>
+          toast.add({
+            title: 'Could not update the card',
+            description: errorMessage(error),
+          }),
+      },
+    );
+  }
 
   return (
-    <Card>
-      <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-0.5">
-          <p className="text-sm font-medium">Delete this card</p>
-          <p className="text-sm text-muted-foreground text-pretty">
-            {transactionCount
-              ? `It has ${transactionCount} ${transactionCount === 1 ? 'transaction' : 'transactions'}. Delete those first to remove the card.`
-              : 'The card is removed for good.'}
-          </p>
-        </div>
-        <Button
-          variant="destructive"
-          className="shrink-0"
-          disabled={blocked}
-          onClick={() => setOpen(true)}
-        >
-          <Trash2Icon className="size-4" />
-          Delete card
-        </Button>
-      </CardContent>
-      <ConfirmDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={`Delete ${card.name}?`}
-        description="The card is removed for good."
-        confirmLabel="Delete card"
+    <DangerZone>
+      {card.isActive ? (
+        <DangerZoneRow
+          title="Make this card inactive"
+          description="It won’t be offered when you log spending. You can still pay its bill, and its history stays."
+          actionLabel="Make inactive"
+          disabled={setCardActive.isPending}
+          onAction={() => setActive(false)}
+        />
+      ) : (
+        <DangerZoneRow
+          title="Make this card active"
+          description="It is offered again when you log spending."
+          actionLabel="Make active"
+          disabled={setCardActive.isPending}
+          onAction={() => setActive(true)}
+        />
+      )}
+      <DangerZoneRow
+        title="Delete this card"
+        description={
+          count > 0
+            ? `Its ${transactionCount(count)} are deleted with it. There is no going back.`
+            : 'Once you delete a card, there is no going back.'
+        }
+        actionLabel="Delete card"
+        disabled={transactionsPending}
+        onAction={() => setDeleteOpen(true)}
+      />
+      <DeleteDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        noun="card"
+        name={card.name}
+        icon={<CreditCardIcon />}
+        stats={`${formatCurrency(card.owedMinor)} owed · ${transactionCount(count)}`}
+        transactionCount={count}
+        effects={cardDeleteEffects(card.name, transactions)}
         isPending={deleteCard.isPending}
-        onConfirm={() =>
-          deleteCard.mutate(card.id, {
-            onSuccess: () => {
-              toast.add({ title: 'Card deleted' });
-              router.push('/cards');
+        onConfirm={(withTransactions) =>
+          deleteCard.mutate(
+            { id: card.id, withTransactions },
+            {
+              onSuccess: () => {
+                toast.add({ title: `${card.name} deleted` });
+                router.push('/cards');
+              },
+              onError: (error) =>
+                toast.add({
+                  title: 'Could not delete the card',
+                  description: errorMessage(error),
+                }),
             },
-            onError: (error) =>
-              toast.add({
-                title: 'Could not delete the card',
-                description: errorMessage(error),
-              }),
-          })
+          )
         }
       />
-    </Card>
+    </DangerZone>
   );
 }
 

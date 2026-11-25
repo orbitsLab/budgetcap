@@ -10,6 +10,7 @@ import {
 } from '@/components/credit-cards/credit-card-tile';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
+import { InactiveSection } from '@/components/inactive-section';
 import { PageHeader } from '@/components/page-header';
 import {
   SummaryCard,
@@ -62,6 +63,7 @@ export function CreditCardsPageClient() {
   const visible = (cards ?? []).filter(
     (card) => !band || cardUsage(card).band === band,
   );
+  const inactive = visible.filter((card) => !card.isActive);
 
   return (
     <div className="flex flex-col gap-6">
@@ -110,13 +112,15 @@ export function CreditCardsPageClient() {
             onClearBand={() => setBand(null)}
           />
           {urgent && !band && <CardAdvice tips={tips} />}
-          <div className="@container">
-            <div className="grid grid-cols-1 gap-x-5 gap-y-8 @md:grid-cols-2 @3xl:grid-cols-3 @7xl:grid-cols-4">
-              {visible.map((card) => (
-                <CreditCardTile key={card.id} card={card} />
-              ))}
-            </div>
-          </div>
+          <TileGrid cards={visible.filter((card) => card.isActive)} />
+          {inactive.length > 0 && (
+            <InactiveSection
+              count={inactive.length}
+              description="Not offered when you log spending. You can still pay their bills, and what they owe still counts."
+            >
+              <TileGrid cards={inactive} />
+            </InactiveSection>
+          )}
           {!urgent && !band && <CardAdvice tips={tips} />}
         </>
       )}
@@ -242,5 +246,19 @@ function CardsSummary({
         </SummaryLegend>
       </div>
     </SummaryCard>
+  );
+}
+
+/** Card tiles in a grid that fits the space it has. */
+function TileGrid({ cards }: { cards: ServerCreditCard[] }) {
+  if (cards.length === 0) return null;
+  return (
+    <div className="@container">
+      <div className="grid grid-cols-1 gap-x-5 gap-y-8 @md:grid-cols-2 @3xl:grid-cols-3 @7xl:grid-cols-4">
+        {cards.map((card) => (
+          <CreditCardTile key={card.id} card={card} />
+        ))}
+      </div>
+    </div>
   );
 }

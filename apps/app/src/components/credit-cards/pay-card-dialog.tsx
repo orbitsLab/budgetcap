@@ -73,7 +73,9 @@ function PayCardForm({
   onDone: () => void;
 }) {
   const accountsQuery = useServerAccounts();
-  const accounts = accountsQuery.data ?? [];
+  const accounts = (accountsQuery.data ?? []).filter(
+    (account) => account.isActive,
+  );
   const createTransaction = useCreateTransaction();
   const usage = cardUsage(card);
   const owedMinor = Math.max(card.owedMinor, 0);

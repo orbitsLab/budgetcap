@@ -24,6 +24,8 @@ export interface ServerCreditCard {
   openingOwedMinor: number;
   statementDay: number;
   dueDay: number;
+  /** Inactive cards keep their history but are not offered for new transactions. */
+  isActive: boolean;
   position: number;
   /** Opening owed plus card spending, minus refunds and payments. */
   owedMinor: number;
@@ -77,12 +79,41 @@ export function useSaveCreditCard() {
   });
 }
 
-/** Deletes a card; the API refuses while any transaction references it. */
+/** Makes a card active or inactive. */
+export function useSetCreditCardActive() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+      api.patch(`/api/credit-cards/${id}`, { isActive }),
+    onSuccess: () => invalidateCardData(qc),
+  });
+}
+
+/**
+ * Deletes a card. The API refuses while transactions reference it unless
+ * `withTransactions` is set, which deletes those transactions too.
+ */
 export function useDeleteCreditCard() {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) => api.delete(`/api/credit-cards/${id}`),
-    onSuccess: () => invalidateCardData(qc),
+    mutationFn: ({
+      id,
+      withTransactions = false,
+    }: {
+      id: string;
+      withTransactions?: boolean;
+    }) =>
+      api.delete(
+        `/api/credit-cards/${id}${withTransactions ? '?withTransactions=true' : ''}`,
+      ),
+    onSuccess: () => {
+      invalidateCardData(qc);
+      // Deleted bill payments and card spending change accounts and envelopes.
+      qc.invalidateQueries({ queryKey: queryKeys.accounts.all() });
+      qc.invalidateQueries({ queryKey: queryKeys.budget.all() });
+      qc.invalidateQueries({ queryKey: queryKeys.reports.all() });
+    },
   });
 }
