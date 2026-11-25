@@ -28,7 +28,8 @@ export default function DashboardLayout({
       <SessionSync />
       <CurrencySync>
         <AppSidebar />
-        <SidebarInset>
+        {/* min-w-0 lets the page shrink beside the sidebar rather than overflow. */}
+        <SidebarInset className="min-w-0">
           <header className="flex h-14 shrink-0 items-center gap-2 border-b">
             <div className="flex items-center gap-2 px-4">
               <SidebarTrigger className="-ml-1" />

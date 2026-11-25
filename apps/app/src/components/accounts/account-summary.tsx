@@ -99,7 +99,7 @@ export function AccountSummary({
             }))}
           />
 
-          <SummaryLegend className="sm:grid-cols-3">
+          <SummaryLegend className="xl:grid-cols-3">
             {groups.map((group) => {
               const Icon = group.icon;
               const isSelected = selectedType === group.value;

@@ -180,7 +180,7 @@ export function TransactionSummary({
           }))}
         />
 
-        <SummaryLegend className="sm:grid-cols-3">
+        <SummaryLegend className="xl:grid-cols-3">
           {legend.map((item) => {
             const isSelected = selectedType === item.type;
             const count = counts[item.type];
