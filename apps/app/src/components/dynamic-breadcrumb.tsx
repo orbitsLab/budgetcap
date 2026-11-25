@@ -11,6 +11,8 @@ import {
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Fragment } from 'react';
+import { useServerAccounts } from '@/hooks/use-server-accounts';
+import { useServerEnvelopeSets } from '@/hooks/use-server-budget';
 import { useServerCreditCards } from '@/hooks/use-server-credit-cards';
 
 const labelMap: Record<string, string> = {
@@ -27,6 +29,15 @@ const labelMap: Record<string, string> = {
   onboarding: 'Onboarding',
 };
 
+/** Name of the item a detail page shows, by the list segment before its id. */
+const detailNames: Record<string, (props: { id: string }) => React.ReactNode> =
+  {
+    cards: CardName,
+    accounts: AccountName,
+    envelopes: EnvelopeName,
+    goals: EnvelopeName,
+  };
+
 export function DynamicBreadcrumb() {
   const pathname = usePathname();
   const segments = pathname.split('/').filter(Boolean);
@@ -42,17 +53,14 @@ export function DynamicBreadcrumb() {
             labelMap[segment] ||
             segment.charAt(0).toUpperCase() + segment.slice(1);
           const isLast = index === segments.length - 1;
+          const DetailName = detailNames[segments[index - 1]];
 
           return (
             <Fragment key={href}>
               <BreadcrumbItem>
                 {isLast ? (
                   <BreadcrumbPage>
-                    {segments[index - 1] === 'cards' ? (
-                      <CardName id={segment} />
-                    ) : (
-                      label
-                    )}
+                    {DetailName ? <DetailName id={segment} /> : label}
                   </BreadcrumbPage>
                 ) : (
                   <BreadcrumbLink render={<Link href={href} />}>
@@ -73,4 +81,19 @@ export function DynamicBreadcrumb() {
 function CardName({ id }: { id: string }) {
   const { data: cards } = useServerCreditCards();
   return cards?.find((card) => card.id === id)?.name ?? 'Card';
+}
+
+/** Name of the account with `id`, or "Account" until the accounts load. */
+function AccountName({ id }: { id: string }) {
+  const { data: accounts } = useServerAccounts();
+  return accounts?.find((account) => account.id === id)?.name ?? 'Account';
+}
+
+/** Name of the envelope or goal with `id`, or "Envelope" until they load. */
+function EnvelopeName({ id }: { id: string }) {
+  const { data: sets } = useServerEnvelopeSets();
+  return (
+    sets?.flatMap((set) => set.envelopes).find((envelope) => envelope.id === id)
+      ?.name ?? 'Envelope'
+  );
 }

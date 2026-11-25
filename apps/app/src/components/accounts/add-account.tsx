@@ -30,7 +30,7 @@ import {
 import { accountTypes } from '@/lib/account-types';
 import { currencySymbol, fromMinor, toMinor } from '@/lib/currency';
 
-/** Header button that opens the add-account dialog. */
+/** Header button and dialog that add an account. */
 export function AddAccount() {
   const [open, setOpen] = useState(false);
 
@@ -40,49 +40,34 @@ export function AddAccount() {
         <PlusIcon className="size-4" />
         Add account
       </Button>
-      <AccountDialog open={open} onOpenChange={setOpen} />
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add account</DialogTitle>
+            <DialogDescription>
+              Accounts hold the money your household spends from.
+            </DialogDescription>
+          </DialogHeader>
+          {/* Mounted only while open so the form starts fresh each time. */}
+          {open && <AccountForm onDone={() => setOpen(false)} />}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
 
 /**
- * Adds an account, or edits `account` when one is given. The form starts
- * fresh each time the dialog opens.
+ * Account details form. In a dialog it has Cancel and Add or Save; `inline`
+ * shows only Save, for a page that keeps the form open.
  */
-export function AccountDialog({
-  account,
-  open,
-  onOpenChange,
-}: {
-  account?: ServerAccount;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{account ? 'Edit account' : 'Add account'}</DialogTitle>
-          <DialogDescription>
-            {account
-              ? 'Changing the opening balance updates the current balance too.'
-              : 'Accounts hold the money your household spends from.'}
-          </DialogDescription>
-        </DialogHeader>
-        {open && (
-          <AccountForm account={account} onDone={() => onOpenChange(false)} />
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function AccountForm({
+export function AccountForm({
   account,
   onDone,
+  inline = false,
 }: {
   account?: ServerAccount;
-  onDone: () => void;
+  onDone?: () => void;
+  inline?: boolean;
 }) {
   const [name, setName] = useState(account?.name ?? '');
   const [type, setType] = useState<ServerAccount['type']>(
@@ -111,7 +96,7 @@ function AccountForm({
     const callbacks = {
       onSuccess: () => {
         toast.add({ title: account ? 'Account updated' : 'Account added' });
-        onDone();
+        onDone?.();
       },
       onError: (error: Error) => {
         toast.add({
@@ -127,6 +112,18 @@ function AccountForm({
       createAccount.mutate(payload, callbacks);
     }
   }
+
+  const submit = (
+    <Button type="submit" disabled={isPending}>
+      {isPending
+        ? account
+          ? 'Saving…'
+          : 'Adding…'
+        : account
+          ? 'Save changes'
+          : 'Add account'}
+    </Button>
+  );
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -184,20 +181,16 @@ function AccountForm({
         </p>
       </div>
 
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={isPending}>
-          {isPending
-            ? account
-              ? 'Saving…'
-              : 'Adding…'
-            : account
-              ? 'Save changes'
-              : 'Add account'}
-        </Button>
-      </DialogFooter>
+      {inline ? (
+        <div className="flex justify-end">{submit}</div>
+      ) : (
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onDone}>
+            Cancel
+          </Button>
+          {submit}
+        </DialogFooter>
+      )}
     </form>
   );
 }

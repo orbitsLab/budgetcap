@@ -16,7 +16,7 @@ const SHOWN = 4;
 
 /**
  * Total balance and the largest accounts, each with its type, balance and
- * share of the total. A row opens that account's transactions.
+ * share of the total. A row opens that account's page.
  */
 export function AccountsOverview({
   accounts,
@@ -117,7 +117,7 @@ function AccountRow({
   return (
     <li>
       <Link
-        href={`/transactions?account=${account.id}`}
+        href={`/accounts/${account.id}`}
         className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/70 text-muted-foreground ring-1 ring-foreground/5">

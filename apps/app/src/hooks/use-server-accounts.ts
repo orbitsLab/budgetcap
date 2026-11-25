@@ -14,6 +14,8 @@ export interface ServerAccount {
   openingBalanceMinor: number;
   balanceMinor: number;
   isDefault: boolean;
+  /** Inactive accounts keep their history but are not offered for new transactions. */
+  isActive: boolean;
   position: number;
 }
 
@@ -72,6 +74,7 @@ export function useUpdateServerAccount() {
       name?: string;
       type?: ServerAccount['type'];
       openingBalanceMinor?: number;
+      isActive?: boolean;
     }) => api.patch(`/api/accounts/${id}`, body),
     onSuccess: () => invalidateAccountData(qc),
   });
@@ -86,12 +89,29 @@ export function useSetDefaultAccount() {
   });
 }
 
-/** Deletes an account; the API refuses while any transaction references it. */
+/**
+ * Deletes an account. The API refuses while transactions reference it unless
+ * `withTransactions` is set, which deletes those transactions too.
+ */
 export function useDeleteServerAccount() {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) => api.delete(`/api/accounts/${id}`),
-    onSuccess: () => invalidateAccountData(qc),
+    mutationFn: ({
+      id,
+      withTransactions = false,
+    }: {
+      id: string;
+      withTransactions?: boolean;
+    }) =>
+      api.delete(
+        `/api/accounts/${id}${withTransactions ? '?withTransactions=true' : ''}`,
+      ),
+    onSuccess: () => {
+      invalidateAccountData(qc);
+      // Deleted transfers and bill payments change envelopes and cards too.
+      qc.invalidateQueries({ queryKey: queryKeys.budget.all() });
+      qc.invalidateQueries({ queryKey: queryKeys.creditCards.all() });
+    },
   });
 }

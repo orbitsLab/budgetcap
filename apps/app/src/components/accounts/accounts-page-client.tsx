@@ -11,6 +11,7 @@ import { AccountSummary } from '@/components/accounts/account-summary';
 import { AddAccount } from '@/components/accounts/add-account';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
+import { InactiveSection } from '@/components/inactive-section';
 import { PageHeader } from '@/components/page-header';
 import { SummaryCardSkeleton } from '@/components/summary-card';
 import {
@@ -19,7 +20,12 @@ import {
 } from '@/hooks/use-server-accounts';
 import { useServerTransactions } from '@/hooks/use-server-transactions';
 import { accountTypes } from '@/lib/account-types';
-import { accountActivity, monthEndBalances } from '@/lib/balances';
+import {
+  type AccountActivity,
+  accountActivity,
+  type MonthBalance,
+  monthEndBalances,
+} from '@/lib/balances';
 
 type Filter = 'ALL' | ServerAccount['type'];
 
@@ -66,6 +72,8 @@ export function AccountsPageClient() {
       ? accounts
       : accounts.filter((account) => account.type === filter);
   }, [accounts, filter]);
+  const active = visible.filter((account) => account.isActive);
+  const inactive = visible.filter((account) => !account.isActive);
 
   return (
     <div className="flex flex-col gap-6">
@@ -157,19 +165,46 @@ export function AccountsPageClient() {
               }
             />
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {visible.map((account) => (
-                <AccountCard
-                  key={account.id}
-                  account={account}
-                  balances={details.get(account.id)?.balances ?? []}
-                  activity={details.get(account.id)?.activity}
-                />
-              ))}
-            </div>
+            active.length > 0 && (
+              <AccountGrid accounts={active} details={details} />
+            )
+          )}
+
+          {inactive.length > 0 && (
+            <InactiveSection
+              count={inactive.length}
+              description="Not offered when you log or move money. Their balances still count in your totals."
+            >
+              <AccountGrid accounts={inactive} details={details} />
+            </InactiveSection>
           )}
         </>
       )}
+    </div>
+  );
+}
+
+/** Account cards in a responsive grid. */
+function AccountGrid({
+  accounts,
+  details,
+}: {
+  accounts: ServerAccount[];
+  details: Map<
+    string,
+    { balances: MonthBalance[]; activity: AccountActivity | undefined }
+  >;
+}) {
+  return (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+      {accounts.map((account) => (
+        <AccountCard
+          key={account.id}
+          account={account}
+          balances={details.get(account.id)?.balances ?? []}
+          activity={details.get(account.id)?.activity}
+        />
+      ))}
     </div>
   );
 }
