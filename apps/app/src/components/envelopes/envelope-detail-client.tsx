@@ -324,8 +324,8 @@ function EnvelopeHeadline({ month }: { month: EnvelopeWithData | undefined }) {
   if (!month) {
     return (
       <p className="text-sm text-muted-foreground text-pretty">
-        Archived envelopes are not in this month's budget. Restore it to budget
-        into it again.
+        Archived envelopes are not in this month&apos;s budget. Restore it to
+        budget into it again.
       </p>
     );
   }
@@ -511,7 +511,7 @@ function MonthPanel({
           </dl>
         ) : (
           <p className="text-sm text-muted-foreground">
-            Not in this month's budget.
+            Not in this month&apos;s budget.
           </p>
         )}
 
