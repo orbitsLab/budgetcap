@@ -46,7 +46,7 @@ export function SummaryCard({
       className="bg-linear-to-br from-primary/8 via-card to-card"
       onClick={onClear ? clearOnBackgroundClick(onClear) : undefined}
     >
-      <CardContent className="space-y-5">{children}</CardContent>
+      <CardContent className="@container space-y-5">{children}</CardContent>
     </Card>
   );
 }

@@ -94,9 +94,14 @@ export function OverviewSummary({
         minor={selected ? selected.minor : left}
         negative={!selected && left < 0}
         onClear={focus ? onClearFocus : undefined}
-        pill={<SummaryPill tone={pill.tone}>{pill.text}</SummaryPill>}
+        pill={
+          <SummaryPill tone={pill.tone} className="whitespace-nowrap">
+            {pill.text}
+          </SummaryPill>
+        }
       >
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:flex lg:flex-wrap lg:gap-8">
+        {/* Sized by the card's width, not the window's, since the sidebar takes part of the window. */}
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 @md:grid-cols-3 @5xl:flex @5xl:gap-8">
           {stats.map((stat) => (
             <div key={stat.label} className="space-y-0.5">
               <dt className="text-xs text-muted-foreground">{stat.label}</dt>
@@ -129,7 +134,7 @@ export function OverviewSummary({
               dimmed: Boolean(focus && focus !== segment.key),
             }))}
           />
-          <SummaryLegend className="sm:grid-cols-2 lg:grid-cols-3">
+          <SummaryLegend className="@xl:grid-cols-2">
             {segments.map((segment) => (
               <li key={segment.key}>
                 <SummaryLegendButton
