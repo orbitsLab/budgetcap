@@ -91,10 +91,12 @@ export function AccountsPageClient() {
               <Skeleton key={key} className="h-8 w-20 rounded-md" />
             ))}
           </div>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {cardSkeletons.map((key) => (
-              <AccountCardSkeleton key={key} />
-            ))}
+          <div className="@container">
+            <div className="grid grid-cols-1 gap-4 @md:grid-cols-2 @3xl:grid-cols-3 @7xl:grid-cols-4">
+              {cardSkeletons.map((key) => (
+                <AccountCardSkeleton key={key} />
+              ))}
+            </div>
           </div>
         </>
       )}
@@ -184,7 +186,7 @@ export function AccountsPageClient() {
   );
 }
 
-/** Account cards in a responsive grid. */
+/** Account cards in a grid that fits the space it has, like the card tiles. */
 function AccountGrid({
   accounts,
   details,
@@ -196,15 +198,17 @@ function AccountGrid({
   >;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-      {accounts.map((account) => (
-        <AccountCard
-          key={account.id}
-          account={account}
-          balances={details.get(account.id)?.balances ?? []}
-          activity={details.get(account.id)?.activity}
-        />
-      ))}
+    <div className="@container">
+      <div className="grid grid-cols-1 gap-4 @md:grid-cols-2 @3xl:grid-cols-3 @7xl:grid-cols-4">
+        {accounts.map((account) => (
+          <AccountCard
+            key={account.id}
+            account={account}
+            balances={details.get(account.id)?.balances ?? []}
+            activity={details.get(account.id)?.activity}
+          />
+        ))}
+      </div>
     </div>
   );
 }
