@@ -61,7 +61,7 @@ export function RecentTransactions() {
             ? 'Latest money in and out'
             : undefined
         }
-        href="/transactions"
+        href="/app/transactions"
         linkLabel="View all"
       />
       <CardContent>

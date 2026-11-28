@@ -40,7 +40,8 @@ const detailNames: Record<string, (props: { id: string }) => React.ReactNode> =
 
 export function DynamicBreadcrumb() {
   const pathname = usePathname();
-  const segments = pathname.split('/').filter(Boolean);
+  // Every app page lives under /app, so that segment is left out of the trail.
+  const segments = pathname.split('/').filter(Boolean).slice(1);
 
   if (segments.length === 0) return null;
 
@@ -48,7 +49,7 @@ export function DynamicBreadcrumb() {
     <Breadcrumb>
       <BreadcrumbList>
         {segments.map((segment, index) => {
-          const href = `/${segments.slice(0, index + 1).join('/')}`;
+          const href = `/app/${segments.slice(0, index + 1).join('/')}`;
           const label =
             labelMap[segment] ||
             segment.charAt(0).toUpperCase() + segment.slice(1);

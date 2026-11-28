@@ -33,20 +33,20 @@ import { useCallback, useEffect, useState } from 'react';
 const OPEN_EVENT = 'budgetcap:open-command-palette';
 
 const pages = [
-  { label: 'Overview', icon: LayoutDashboardIcon, href: '/dashboard' },
-  { label: 'Accounts', icon: WalletIcon, href: '/accounts' },
+  { label: 'Overview', icon: LayoutDashboardIcon, href: '/app/dashboard' },
+  { label: 'Accounts', icon: WalletIcon, href: '/app/accounts' },
   {
     label: 'Transactions',
     icon: ArrowLeftRightIcon,
-    href: '/transactions',
+    href: '/app/transactions',
   },
-  { label: 'Transfers', icon: SendIcon, href: '/transfers' },
-  { label: 'Budget', icon: Coins, href: '/budget' },
-  { label: 'Envelopes', icon: MailIcon, href: '/envelopes' },
-  { label: 'Goals', icon: TargetIcon, href: '/goals' },
-  { label: 'Credit cards', icon: CreditCardIcon, href: '/cards' },
-  { label: 'Analytics', icon: ChartAreaIcon, href: '/analytics' },
-  { label: 'Settings', icon: SettingsIcon, href: '/settings' },
+  { label: 'Transfers', icon: SendIcon, href: '/app/transfers' },
+  { label: 'Budget', icon: Coins, href: '/app/budget' },
+  { label: 'Envelopes', icon: MailIcon, href: '/app/envelopes' },
+  { label: 'Goals', icon: TargetIcon, href: '/app/goals' },
+  { label: 'Credit cards', icon: CreditCardIcon, href: '/app/cards' },
+  { label: 'Analytics', icon: ChartAreaIcon, href: '/app/analytics' },
+  { label: 'Settings', icon: SettingsIcon, href: '/app/settings' },
 ];
 
 export function CommandPalette() {

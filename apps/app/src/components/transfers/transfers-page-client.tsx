@@ -111,7 +111,7 @@ export function TransfersPageClient() {
             variant="ghost"
             className="text-accent-foreground hover:bg-primary/10 hover:text-accent-foreground"
             nativeButton={false}
-            render={<Link href="/transactions" />}
+            render={<Link href="/app/transactions" />}
           >
             All transactions
             <ChevronRightIcon className="size-4" />

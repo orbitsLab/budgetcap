@@ -10,20 +10,19 @@ const SESSION_COOKIES = [
 
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
-  const isAuthPage =
-    pathname.startsWith('/login') || pathname.startsWith('/register');
+  const isAuthPage = pathname.startsWith('/auth/');
   const isLoggedIn = SESSION_COOKIES.some((name) => req.cookies.has(name));
 
   // Redirect logged-in users away from auth pages
   if (isLoggedIn && isAuthPage) {
-    return NextResponse.redirect(new URL('/dashboard', req.nextUrl));
+    return NextResponse.redirect(new URL('/app/dashboard', req.nextUrl));
   }
 
-  // Redirect unauthenticated users from dashboard to login
+  // Redirect unauthenticated users from app pages to sign-in
   if (!isLoggedIn && !isAuthPage) {
     return NextResponse.redirect(
       new URL(
-        `/login?callbackUrl=${encodeURIComponent(pathname + search)}`,
+        `/auth/signin?callbackUrl=${encodeURIComponent(pathname + search)}`,
         req.nextUrl,
       ),
     );
@@ -32,6 +31,7 @@ export function middleware(req: NextRequest) {
   return NextResponse.next();
 }
 
+// Runs only on app and auth pages; the landing page and other public pages skip it.
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|.*\\..*).*)'],
+  matcher: ['/app/:path*', '/auth/:path*'],
 };

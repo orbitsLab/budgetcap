@@ -170,7 +170,7 @@ export function GoalsPageClient() {
             {archivedGoals.map((goal) => (
               <li key={goal.id}>
                 <Link
-                  href={`/goals/${goal.id}`}
+                  href={`/app/goals/${goal.id}`}
                   className="block truncate px-4 py-3 text-sm text-muted-foreground hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   {goal.name}

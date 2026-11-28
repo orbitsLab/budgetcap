@@ -68,7 +68,7 @@ export function CreditCardTile({ card }: { card: ServerCreditCard }) {
 
   return (
     <Link
-      href={`/cards/${card.id}`}
+      href={`/app/cards/${card.id}`}
       className="group flex flex-col gap-3 rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-offset-4 focus-visible:ring-offset-background"
     >
       <CardFace

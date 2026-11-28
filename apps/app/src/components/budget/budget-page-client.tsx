@@ -132,7 +132,7 @@ export function BudgetPageClient() {
           title="No envelopes to budget yet"
           description="Create an envelope set and add envelopes before allocating money."
           actionLabel="Manage envelopes"
-          onAction={() => router.push('/envelopes')}
+          onAction={() => router.push('/app/envelopes')}
         />
       ) : (
         <div className="grid gap-4">

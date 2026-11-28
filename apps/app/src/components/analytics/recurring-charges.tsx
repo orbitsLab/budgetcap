@@ -122,7 +122,7 @@ export function RecurringCharges({
               return (
                 <li key={transaction.id}>
                   <Link
-                    href={`/transactions?q=${encodeURIComponent(title)}`}
+                    href={`/app/transactions?q=${encodeURIComponent(title)}`}
                     className="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-2.5 text-sm hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
                   >
                     <span className="flex min-w-0 items-center gap-2.5">

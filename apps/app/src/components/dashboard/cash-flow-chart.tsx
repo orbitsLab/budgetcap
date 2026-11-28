@@ -51,7 +51,7 @@ export function CashFlowChart() {
           <>
             Pick a month to open it in{' '}
             <Link
-              href="/analytics"
+              href="/app/analytics"
               className="text-accent-foreground underline-offset-4 hover:underline"
             >
               Analytics
@@ -87,7 +87,7 @@ export function CashFlowChart() {
                 // The index is only set while a month is hovered or focused.
                 if (state.activeTooltipIndex == null) return;
                 const month = data[Number(state.activeTooltipIndex)];
-                if (month) router.push(`/analytics?month=${month.key}`);
+                if (month) router.push(`/app/analytics?month=${month.key}`);
               }}
             >
               <CartesianGrid

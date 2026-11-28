@@ -154,7 +154,7 @@ export function MonthComparison({
                     row={row}
                     href={
                       row.id
-                        ? `/transactions?type=EXPENSE&envelope=${row.id}&month=${month}`
+                        ? `/app/transactions?type=EXPENSE&envelope=${row.id}&month=${month}`
                         : null
                     }
                   />

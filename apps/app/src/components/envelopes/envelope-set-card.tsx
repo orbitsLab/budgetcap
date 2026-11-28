@@ -164,7 +164,7 @@ export function EnvelopeSetCard({
                 {archived.map((envelope) => (
                   <li key={envelope.id}>
                     <Link
-                      href={`/envelopes/${envelope.id}`}
+                      href={`/app/envelopes/${envelope.id}`}
                       className="block truncate rounded-md py-2 pl-8 text-sm text-muted-foreground hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                     >
                       {envelope.name}
@@ -304,7 +304,7 @@ function EnvelopeRow({
       <div className="flex min-w-0 flex-1 items-center gap-2">
         {/* Stretched link: the whole row opens the envelope's page. */}
         <Link
-          href={`/envelopes/${envelope.id}`}
+          href={`/app/envelopes/${envelope.id}`}
           className="min-w-0 truncate rounded-sm text-sm font-medium after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
         >
           {envelope.name}

@@ -34,7 +34,7 @@ export function AccountCard({
     accountTypes.find((option) => option.value === account.type) ??
     accountTypes[0];
   const TypeIcon = type.icon;
-  const href = `/accounts/${account.id}`;
+  const href = `/app/accounts/${account.id}`;
   const negative = account.balanceMinor < 0;
 
   return (

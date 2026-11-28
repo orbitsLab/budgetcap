@@ -71,13 +71,13 @@ export default function RegisterForm({
         title: 'Account created',
         description: 'Sign in to finish setting up your household.',
       });
-      router.push('/login');
+      router.push('/auth/signin');
     }
   }, [state, router]);
 
   function handleGoogleSignUp() {
     startGoogleTransition(async () => {
-      await signIn('google', { callbackUrl: '/onboarding' });
+      await signIn('google', { callbackUrl: '/app/onboarding' });
     });
   }
 
@@ -220,7 +220,7 @@ export default function RegisterForm({
           <p className="text-center text-sm text-muted-foreground mt-1">
             Already have an account?{' '}
             <Link
-              href="/login"
+              href="/auth/signin"
               className="font-medium text-accent-foreground hover:underline"
               id="go-to-login-link"
             >

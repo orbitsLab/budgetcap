@@ -96,7 +96,7 @@ export function AccountDetailClient({ id }: { id: string }) {
           description="It may have been deleted."
         />
         <Link
-          href="/accounts"
+          href="/app/accounts"
           className={buttonVariants({ variant: 'outline' })}
         >
           <ArrowLeftIcon className="size-4" />
@@ -193,7 +193,7 @@ function AccountDetail({
           <OverviewCardHeader
             title="Activity"
             description="Income, spending and transfers on this account"
-            href={`/transactions?account=${account.id}`}
+            href={`/app/transactions?account=${account.id}`}
             linkLabel="View all"
           />
           <CardContent>
@@ -490,7 +490,7 @@ function AccountDangerZone({
             {
               onSuccess: () => {
                 toast.add({ title: `${account.name} deleted` });
-                router.push('/accounts');
+                router.push('/app/accounts');
               },
               onError: (error) =>
                 toast.add({

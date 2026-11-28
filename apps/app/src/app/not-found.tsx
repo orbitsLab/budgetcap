@@ -25,7 +25,7 @@ export default function NotFound() {
           The link may be old or mistyped. Your budget is safe.
         </p>
       </div>
-      <Button nativeButton={false} render={<Link href="/dashboard" />}>
+      <Button nativeButton={false} render={<Link href="/app/dashboard" />}>
         Back to overview
       </Button>
     </div>

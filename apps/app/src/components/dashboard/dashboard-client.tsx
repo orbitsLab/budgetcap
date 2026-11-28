@@ -82,15 +82,15 @@ export function DashboardClient() {
                 Log transaction
                 <DropdownMenuShortcut>N</DropdownMenuShortcut>
               </DropdownMenuItem>
-              <DropdownMenuItem render={<Link href="/accounts" />}>
+              <DropdownMenuItem render={<Link href="/app/accounts" />}>
                 <WalletIcon />
                 Add account
               </DropdownMenuItem>
-              <DropdownMenuItem render={<Link href="/goals" />}>
+              <DropdownMenuItem render={<Link href="/app/goals" />}>
                 <TargetIcon />
                 New goal
               </DropdownMenuItem>
-              <DropdownMenuItem render={<Link href="/envelopes" />}>
+              <DropdownMenuItem render={<Link href="/app/envelopes" />}>
                 <MailIcon />
                 Add envelope
               </DropdownMenuItem>

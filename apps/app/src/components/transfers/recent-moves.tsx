@@ -40,7 +40,7 @@ export function RecentMoves({ kind }: { kind: MoveKind }) {
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="text-base font-medium">Recent moves</CardTitle>
         <Link
-          href="/transactions?type=TRANSFER"
+          href="/app/transactions?type=TRANSFER"
           className="inline-flex items-center gap-0.5 rounded-sm text-xs text-accent-foreground hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           All transfers

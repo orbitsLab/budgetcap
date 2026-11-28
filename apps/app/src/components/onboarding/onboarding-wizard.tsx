@@ -187,7 +187,7 @@ export function OnboardingWizard() {
 
   // A household that already has accounts has finished setup.
   useEffect(() => {
-    if (hasAccounts && !isSubmitting) router.replace('/dashboard');
+    if (hasAccounts && !isSubmitting) router.replace('/app/dashboard');
   }, [hasAccounts, isSubmitting, router]);
 
   // Prefill the household name chosen at registration, falling back to the user's name.
@@ -336,7 +336,7 @@ export function OnboardingWizard() {
         description: 'Your account and envelopes are ready.',
       });
 
-      router.push('/dashboard');
+      router.push('/app/dashboard');
       router.refresh();
     } catch (err) {
       toast.add({

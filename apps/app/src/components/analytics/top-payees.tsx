@@ -75,7 +75,7 @@ export function TopPayees({
             {payees.map((payee) => (
               <li key={payee.name}>
                 <Link
-                  href={`/transactions?type=EXPENSE&month=${month}&q=${encodeURIComponent(payee.name)}`}
+                  href={`/app/transactions?type=EXPENSE&month=${month}&q=${encodeURIComponent(payee.name)}`}
                   className="-mx-2 block space-y-1.5 rounded-md px-2 py-2 text-sm hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
                 >
                   <span className="flex items-baseline justify-between gap-3">

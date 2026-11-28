@@ -100,7 +100,10 @@ export function CreditCardDetailClient({ id }: { id: string }) {
           title="Card not found"
           description="It may have been deleted."
         />
-        <Link href="/cards" className={buttonVariants({ variant: 'outline' })}>
+        <Link
+          href="/app/cards"
+          className={buttonVariants({ variant: 'outline' })}
+        >
           <ArrowLeftIcon className="size-4" />
           All cards
         </Link>
@@ -178,7 +181,7 @@ function CardDetail({
           <OverviewCardHeader
             title="Activity"
             description="Spending, refunds and bill payments on this card"
-            href={`/transactions?account=${card.id}`}
+            href={`/app/transactions?account=${card.id}`}
             linkLabel="View all"
           />
           <CardContent>
@@ -391,7 +394,7 @@ function CardDangerZone({
             {
               onSuccess: () => {
                 toast.add({ title: `${card.name} deleted` });
-                router.push('/cards');
+                router.push('/app/cards');
               },
               onError: (error) =>
                 toast.add({

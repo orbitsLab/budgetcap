@@ -45,7 +45,7 @@ export function AccountsOverview({
             ? `${list.length} ${list.length === 1 ? 'account' : 'accounts'}`
             : undefined
         }
-        href="/accounts"
+        href="/app/accounts"
         linkLabel={hidden > 0 ? `${hidden} more` : 'View all'}
       />
       <CardContent className="space-y-4">
@@ -89,7 +89,7 @@ export function AccountsOverview({
               variant="outline"
               className="mt-3 text-accent-foreground hover:bg-primary/10 hover:text-accent-foreground"
               nativeButton={false}
-              render={<Link href="/accounts" />}
+              render={<Link href="/app/accounts" />}
             >
               Add account
             </Button>
@@ -117,7 +117,7 @@ function AccountRow({
   return (
     <li>
       <Link
-        href={`/accounts/${account.id}`}
+        href={`/app/accounts/${account.id}`}
         className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2.5 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/70 text-muted-foreground ring-1 ring-foreground/5">

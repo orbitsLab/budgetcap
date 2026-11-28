@@ -297,7 +297,7 @@ function EnvelopeActivity({
       <OverviewCardHeader
         title="Activity"
         description={`Spending, income and moves for this ${noun}`}
-        href={`/transactions?envelope=${envelopeId}`}
+        href={`/app/transactions?envelope=${envelopeId}`}
         linkLabel="View all"
       />
       <CardContent>
@@ -523,7 +523,7 @@ function MonthPanel({
             </span>
           </span>
           <Link
-            href="/budget"
+            href="/app/budget"
             className="shrink-0 rounded-sm font-medium text-accent-foreground underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
           >
             Open budget

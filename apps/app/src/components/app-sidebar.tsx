@@ -33,29 +33,29 @@ const fallbackUser = {
 
 const data = {
   navDaily: [
-    { title: 'Overview', url: '/dashboard', icon: <LayoutDashboardIcon /> },
+    { title: 'Overview', url: '/app/dashboard', icon: <LayoutDashboardIcon /> },
   ],
   navMoney: [
-    { title: 'Accounts', url: '/accounts', icon: <WalletIcon /> },
+    { title: 'Accounts', url: '/app/accounts', icon: <WalletIcon /> },
     {
       title: 'Transactions',
-      url: '/transactions',
+      url: '/app/transactions',
       icon: <ArrowLeftRightIcon />,
     },
     {
       title: 'Transfers',
-      url: '/transfers',
+      url: '/app/transfers',
       icon: <SendIcon />,
     },
-    { title: 'Budget', url: '/budget', icon: <Coins /> },
-    { title: 'Envelopes', url: '/envelopes', icon: <MailIcon /> },
-    { title: 'Goals', url: '/goals', icon: <TargetIcon /> },
+    { title: 'Budget', url: '/app/budget', icon: <Coins /> },
+    { title: 'Envelopes', url: '/app/envelopes', icon: <MailIcon /> },
+    { title: 'Goals', url: '/app/goals', icon: <TargetIcon /> },
   ],
   navCredit: [
-    { title: 'Credit cards', url: '/cards', icon: <CreditCardIcon /> },
+    { title: 'Credit cards', url: '/app/cards', icon: <CreditCardIcon /> },
   ],
   navInsights: [
-    { title: 'Analytics', url: '/analytics', icon: <ChartAreaIcon /> },
+    { title: 'Analytics', url: '/app/analytics', icon: <ChartAreaIcon /> },
   ],
 };
 
@@ -87,7 +87,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       <SidebarHeader className="gap-2.5">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" render={<Link href="/dashboard" />}>
+            <SidebarMenuButton
+              size="lg"
+              render={<Link href="/app/dashboard" />}
+            >
               <Image
                 src="/budgetcap-logo.svg"
                 alt=""

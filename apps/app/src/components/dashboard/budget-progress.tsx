@@ -63,7 +63,7 @@ export function BudgetProgress({
       <OverviewCardHeader
         title="Budget progress"
         description={envelopes.length > 0 ? description : undefined}
-        href="/budget"
+        href="/app/budget"
         linkLabel="View budget"
       />
       <CardContent>
@@ -84,7 +84,7 @@ export function BudgetProgress({
               variant="outline"
               className="mt-3 text-accent-foreground hover:bg-primary/10 hover:text-accent-foreground"
               nativeButton={false}
-              render={<Link href="/budget" />}
+              render={<Link href="/app/budget" />}
             >
               Set up budget
             </Button>
@@ -182,7 +182,7 @@ function ProgressRow({
   return (
     <li>
       <Link
-        href={`/transactions?envelope=${envelope.id}&month=${month}`}
+        href={`/app/transactions?envelope=${envelope.id}&month=${month}`}
         className="-mx-2 block space-y-1.5 rounded-md px-2 py-2 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <span className="flex items-baseline justify-between gap-3">

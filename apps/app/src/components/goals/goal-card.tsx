@@ -60,7 +60,7 @@ export function GoalCard({
           <h3 className="truncate font-medium">
             {/* Stretched link: the whole card opens the goal's page. */}
             <Link
-              href={`/goals/${goal.id}`}
+              href={`/app/goals/${goal.id}`}
               className="rounded-sm after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
             >
               {goal.name}

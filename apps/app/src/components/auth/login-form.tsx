@@ -90,8 +90,8 @@ export default function LoginForm({
           if (hasAccounts) setOnboardingCompleted(true);
           router.push(
             hasAccounts
-              ? (safeCallbackUrl(callbackUrl) ?? '/dashboard')
-              : '/onboarding',
+              ? (safeCallbackUrl(callbackUrl) ?? '/app/dashboard')
+              : '/app/onboarding',
           );
           router.refresh();
         }
@@ -99,7 +99,7 @@ export default function LoginForm({
       }
 
       if (!cancelled) {
-        router.push('/onboarding');
+        router.push('/app/onboarding');
         router.refresh();
       }
     }
@@ -120,7 +120,7 @@ export default function LoginForm({
 
   function handleGoogleSignIn() {
     startGoogleTransition(async () => {
-      await signIn('google', { callbackUrl: '/onboarding' });
+      await signIn('google', { callbackUrl: '/app/onboarding' });
     });
   }
 
@@ -225,7 +225,7 @@ export default function LoginForm({
           <p className="text-center text-sm text-muted-foreground mt-1">
             Don&apos;t have an account?{' '}
             <Link
-              href="/register"
+              href="/auth/signup"
               className="font-medium text-accent-foreground hover:underline"
               id="go-to-register-link"
             >

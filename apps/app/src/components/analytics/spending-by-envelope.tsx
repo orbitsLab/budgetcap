@@ -65,7 +65,7 @@ export function SpendingByEnvelope({
   }, [reports, month]);
 
   const hrefFor = (id: string | null) =>
-    id ? `/transactions?type=EXPENSE&envelope=${id}&month=${month}` : null;
+    id ? `/app/transactions?type=EXPENSE&envelope=${id}&month=${month}` : null;
 
   const total = data.reduce((sum, item) => sum + item.value, 0);
   const active = activeIndex === null ? null : (data[activeIndex] ?? null);

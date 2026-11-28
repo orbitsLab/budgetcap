@@ -98,7 +98,7 @@ export default function SettingsPageClient() {
         description: 'Sign in again with your new password.',
       });
       clearAuthSession();
-      await signOut({ callbackUrl: '/login' });
+      await signOut({ callbackUrl: '/auth/signin' });
     } catch (err) {
       toast.add({
         title: 'Password update failed',

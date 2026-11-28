@@ -47,7 +47,7 @@ export function NavUser({
 
   async function handleLogout() {
     clearAuthSession();
-    await signOut({ callbackUrl: '/login' });
+    await signOut({ callbackUrl: '/auth/signin' });
   }
 
   return (
@@ -96,7 +96,7 @@ export function NavUser({
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem render={<Link href="/settings" />}>
+            <DropdownMenuItem render={<Link href="/app/settings" />}>
               <SettingsIcon />
               Settings
             </DropdownMenuItem>

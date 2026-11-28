@@ -195,8 +195,8 @@ function applySessionUpdate(
 export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
   session: { strategy: 'jwt' },
   pages: {
-    signIn: '/login',
-    error: '/login',
+    signIn: '/auth/signin',
+    error: '/auth/signin',
   },
   callbacks: {
     async jwt({ token, user, account, profile, trigger, session }) {

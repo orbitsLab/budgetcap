@@ -297,7 +297,7 @@ export function SpendingHeatmap({
                       return day.amount > 0 ? (
                         <Link
                           key={day.key}
-                          href={`/transactions?type=EXPENSE&day=${day.key}`}
+                          href={`/app/transactions?type=EXPENSE&day=${day.key}`}
                           aria-label={`${day.label}: ${formatCurrency(day.amount)} spent`}
                           className={cn(
                             'aspect-square rounded-[3px] hover:ring-2 hover:ring-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
