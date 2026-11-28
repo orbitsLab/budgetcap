@@ -10,6 +10,7 @@ import {
   SummaryLegend,
   SummaryLegendButton,
   SummaryLegendRow,
+  SummaryPill,
   summaryColor,
 } from '@/components/summary-card';
 import type { ServerAccount } from '@/hooks/use-server-accounts';
@@ -19,8 +20,8 @@ import { formatPercent, percentOf } from '@/lib/percent';
 
 /**
  * Total balance across accounts, how much it moved this month, and a bar
- * splitting it by account type. Picking a type in the legend filters the
- * accounts below.
+ * splitting it by account type. Picking a type in the legend shows that
+ * type's balance and share in the headline and filters the accounts below.
  */
 export function AccountSummary({
   accounts,
@@ -60,21 +61,28 @@ export function AccountSummary({
   );
   const share = (balance: number) =>
     percentOf(Math.max(balance, 0), positiveTotal);
+  const selected = groups.find((group) => group.value === selectedType);
+  const count = selected ? selected.count : accounts.length;
+  const headline = selected ? selected.balance : total;
 
   return (
     <SummaryCard onClear={selectedType ? onClearType : undefined}>
       <SummaryHeadline
         label={
           <>
-            Total balance · {accounts.length}{' '}
-            {accounts.length === 1 ? 'account' : 'accounts'}
+            {selected ? `${selected.label} balance` : 'Total balance'} · {count}{' '}
+            {count === 1 ? 'account' : 'accounts'}
           </>
         }
-        minor={total}
-        negative={total < 0}
+        minor={headline}
+        negative={headline < 0}
         onClear={selectedType ? onClearType : undefined}
         pill={
-          monthChangeMinor === undefined ? (
+          selected ? (
+            <SummaryPill tone="neutral">
+              {formatPercent(share(selected.balance))} of total balance
+            </SummaryPill>
+          ) : monthChangeMinor === undefined ? (
             <Skeleton className="h-6 w-40 rounded-full" />
           ) : (
             <ChangePill minor={monthChangeMinor} />
