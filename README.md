@@ -64,8 +64,9 @@ cp apps/app/.env.example apps/app/.env.local
 pnpm dev
 ```
 
-Open `http://localhost:3001`. Sign in with a seeded account such as
-`priya@budgetcap.dev` / `secret123`, or create a new account from `/register`.
+Open `http://localhost:3001` for the landing page; the app is at `/app/dashboard`.
+Sign in with a seeded account such as `priya@budgetcap.dev` / `secret123`, or create
+a new account from `/auth/signup`.
 
 ## Setup in detail
 
@@ -129,8 +130,8 @@ pnpm --filter app dev
 
 ### 5. Sign in
 
-Use a seeded account, or register at `http://localhost:3001/register`. Registration
-creates the user and first household through the API, then sends you to `/login`.
+Use a seeded account, or register at `http://localhost:3001/auth/signup`. Registration
+creates the user and first household through the API, then sends you to `/auth/signin`.
 
 ## Environment variables
 
@@ -203,11 +204,11 @@ budgetcap/
 ├── apps/app/
 │   ├── src/
 │   │   ├── app/
-│   │   │   ├── (auth)/          Login and register pages
-│   │   │   ├── (dashboard)/     Authenticated pages and sidebar layout
+│   │   │   ├── page.tsx         Landing page at /
+│   │   │   ├── app/             Authenticated pages under /app, onboarding included
+│   │   │   ├── auth/            Sign-in and sign-up pages under /auth
 │   │   │   ├── api/auth/        NextAuth handlers
-│   │   │   ├── api/proxy/       Bearer-token proxy and server-side refresh
-│   │   │   └── onboarding/      First-run setup wizard
+│   │   │   └── api/proxy/       Bearer-token proxy and server-side refresh
 │   │   ├── actions/             Server actions (register, login, profile sync)
 │   │   ├── components/          UI components and client pages
 │   │   ├── hooks/               TanStack Query hooks and session helpers
