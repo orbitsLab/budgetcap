@@ -50,41 +50,34 @@ export default function Home() {
       {/* Top Navigation */}
       <WaitlistNav />
 
-      {/* Left-aligned Hero + Optional Wispr Flow Curve on Right */}
-      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 items-center px-5 py-10 sm:px-8">
-        <div className="grid w-full grid-cols-1 items-center gap-10 lg:grid-cols-12">
-          <section className="rounded-[28px] border border-black/[0.07] bg-white/82 p-7 text-left shadow-[0_24px_64px_-16px_rgba(15,23,42,0.12)] backdrop-blur-md sm:p-10 lg:col-span-7">
-            <h1 className="max-w-[18ch] text-[clamp(2rem,4.2vw,3.35rem)] font-semibold leading-[1.08] tracking-[-0.035em] text-[#111827] text-balance">
-              Stop wondering where your{' '}
-              <CanvasText
-                text="money"
-                backgroundClassName="bg-[#04784a]"
-                colors={MONEY_COLORS}
-                lineGap={4}
-                animationDuration={14}
-              />{' '}
-              went. Tell it where to go.
-            </h1>
+      {/* Left-aligned Hero */}
+      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 items-center px-5 py-8 sm:px-8">
+        <section className="max-w-2xl text-left">
+          <h1 className="max-w-[18ch] text-[clamp(2rem,4.2vw,3.35rem)] font-semibold leading-[1.08] tracking-[-0.035em] text-[#111827] text-balance">
+            Stop wondering where your{' '}
+            <CanvasText
+              text="money"
+              backgroundClassName="bg-[#04784a]"
+              colors={MONEY_COLORS}
+              lineGap={4}
+              animationDuration={14}
+            />{' '}
+            went. Tell it where to go.
+          </h1>
 
-            <p className="mt-5 max-w-[46ch] text-[clamp(1rem,1.4vw,1.125rem)] leading-[1.6] text-[#374151] text-pretty">
-              Envelope budgeting paired with virtual cards, instant transfers,
-              and multi-currency tracking for households.
-            </p>
+          <p className="mt-5 max-w-[46ch] text-[clamp(1rem,1.4vw,1.125rem)] leading-[1.6] text-[#1f2937] text-pretty">
+            Envelope budgeting paired with virtual cards, instant transfers, and
+            multi-currency tracking for households.
+          </p>
 
-            <div className="mt-8">
-              <WaitlistForm />
-            </div>
-
-            <p className="mt-4 text-xs text-[#4b5563]">
-              Early access for households · INR, USD, EUR, GBP
-            </p>
-          </section>
-
-          <div className="hidden lg:col-span-5 lg:block">
-            <WisprFlowBudget />
+          <div className="mt-8">
+            <WaitlistForm />
           </div>
-        </div>
+        </section>
       </main>
+
+      {/* Full-width sweeping cashflow textline */}
+      <WisprFlowBudget />
     </div>
   );
 }

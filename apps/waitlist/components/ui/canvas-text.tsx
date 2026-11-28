@@ -112,8 +112,10 @@ export function CanvasText({
 
     ctx.font = font;
     const metrics = ctx.measureText(text);
-    const ascent = metrics.actualBoundingBoxAscent;
-    const descent = metrics.actualBoundingBoxDescent;
+    const ascent =
+      metrics.fontBoundingBoxAscent ?? metrics.actualBoundingBoxAscent;
+    const descent =
+      metrics.fontBoundingBoxDescent ?? metrics.actualBoundingBoxDescent;
     const baselineY = (height + ascent - descent) / 2;
 
     const numLines = Math.floor(height / lineGap) + 10;

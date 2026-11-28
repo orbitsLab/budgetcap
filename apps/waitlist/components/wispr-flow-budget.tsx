@@ -5,21 +5,24 @@ import { useMemo } from 'react';
 const FLOW_COPY =
   'Groceries envelope funded · Rent set aside automatically · Shared household card active · Travel reserve in EUR · Instant transfer settled · Utility cap on track · Zero financial guesswork · Calm month ahead · ';
 
-const VIEW_W = 1048;
-const VIEW_H = 594;
+const VIEW_W = 1440;
+const VIEW_H = 600;
 const CURVE_D =
-  'M0.598 50.925C17.461 143.297 97.852 293.141 284.508 353.548C440.828 399.056 583.839 294.067 500.618 184.749C417.397 75.431 238.217 282.098 499.258 441.668C551.913 477.802 817.468 561.26 1046.43 565.235';
+  'M -20 515 C 320 580, 680 575, 860 470 C 955 415, 935 305, 855 305 C 780 305, 765 415, 865 430 C 1030 455, 1260 280, 1460 110';
 
 export function WisprFlowBudget() {
-  const repeatedCopy = useMemo(() => `${FLOW_COPY}${FLOW_COPY}`, []);
+  const repeatedCopy = useMemo(
+    () => `${FLOW_COPY}${FLOW_COPY}${FLOW_COPY}`,
+    [],
+  );
 
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none relative w-full select-none"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-0 hidden select-none lg:block"
     >
       <svg
-        className="h-auto w-full overflow-visible"
+        className="h-auto w-full"
         viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
@@ -28,12 +31,11 @@ export function WisprFlowBudget() {
         <path
           id="budgetcap-flow-curve"
           fill="transparent"
-          stroke="rgba(4, 120, 74, 0.22)"
-          strokeWidth={1.5}
+          stroke="none"
           d={CURVE_D}
         />
 
-        <text x="0" style={{ fontSize: 16 }}>
+        <text x="0" style={{ fontSize: 15 }}>
           <textPath
             href="#budgetcap-flow-curve"
             className="font-medium tracking-tight [baseline-shift:-22%]"
@@ -43,8 +45,8 @@ export function WisprFlowBudget() {
           </textPath>
           <animate
             attributeName="x"
-            dur="38s"
-            values="-2000;0"
+            dur="42s"
+            values="-2200;0"
             repeatCount="indefinite"
           />
         </text>
