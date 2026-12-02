@@ -48,14 +48,14 @@ export function WaitlistForm() {
           />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-[#111827]">
-              You&apos;re on the early-access list
+              You&apos;re on the list!
             </p>
             <p className="mt-1 text-sm text-[#374151]">
-              We&apos;ll send your household invite to{' '}
+              We&apos;ll send an early-access invite to{' '}
               <span className="font-medium text-[#111827]">
                 {submittedEmail}
-              </span>
-              .
+              </span>{' '}
+              as soon as BudgetCap is ready for you.
             </p>
             <button
               type="button"
@@ -83,10 +83,10 @@ export function WaitlistForm() {
       </label>
       <div
         className={cn(
-          'flex flex-col gap-2 rounded-2xl border bg-white/95 p-1.5 shadow-[0_2px_12px_rgba(17,24,39,0.06)] transition-colors sm:flex-row sm:items-center sm:rounded-full',
+          'flex flex-col items-center gap-3 sm:flex-row sm:gap-2 sm:rounded-full sm:border sm:bg-white/95 sm:p-1.5 sm:shadow-[0_2px_12px_rgba(17,24,39,0.06)] sm:transition-colors',
           isError
-            ? 'border-[#dc2626] ring-2 ring-[#dc2626]/15'
-            : 'border-black/12 focus-within:border-[#04784a] focus-within:ring-2 focus-within:ring-[#04784a]/20',
+            ? 'sm:border-[#dc2626] sm:ring-2 sm:ring-[#dc2626]/15'
+            : 'sm:border-black/12 sm:focus-within:border-[#04784a] sm:focus-within:ring-2 sm:focus-within:ring-[#04784a]/20',
         )}
       >
         <input
@@ -108,21 +108,27 @@ export function WaitlistForm() {
           placeholder="you@household.com"
           aria-invalid={isError}
           aria-describedby={isError ? 'waitlist-email-error' : undefined}
-          className="h-11 min-w-0 flex-1 bg-transparent px-4 text-sm text-[#111827] placeholder:text-[#6b7280] focus:outline-none disabled:opacity-60"
+          className={cn(
+            'h-12 w-full min-w-0 rounded-full border bg-white/95 px-5 text-sm text-[#111827] shadow-[0_2px_12px_rgba(17,24,39,0.06)] transition-colors placeholder:text-[#6b7280] focus:outline-none disabled:opacity-60 sm:h-11 sm:flex-1 sm:rounded-none sm:border-0 sm:bg-transparent sm:px-4 sm:shadow-none',
+            isError
+              ? 'border-[#dc2626] ring-2 ring-[#dc2626]/15 sm:ring-0'
+              : 'border-black/12 focus:border-[#04784a] focus:ring-2 focus:ring-[#04784a]/20 sm:focus:ring-0',
+          )}
         />
         <button
           type="submit"
           disabled={isSubmitting}
-          className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#04784a] px-6 text-sm font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] transition-colors hover:bg-[#035e3a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#04784a] disabled:cursor-not-allowed disabled:opacity-70 sm:rounded-full"
+          aria-label={isSubmitting ? 'Joining waitlist' : 'Join waitlist'}
+          className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#04784a] text-sm font-medium text-white shadow-[0_6px_18px_-4px_rgba(4,120,74,0.45),inset_0_1px_0_rgba(255,255,255,0.16)] transition-colors hover:bg-[#035e3a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#04784a] disabled:cursor-not-allowed disabled:opacity-70 sm:h-11 sm:w-auto sm:px-6 sm:shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
         >
           {isSubmitting ? (
             <>
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-              <span>Joining...</span>
+              <span className="sr-only sm:not-sr-only">Joining...</span>
             </>
           ) : (
             <>
-              <span>Join waitlist</span>
+              <span className="sr-only sm:not-sr-only">Join waitlist</span>
               <ArrowRight className="size-4" aria-hidden="true" />
             </>
           )}
@@ -132,7 +138,7 @@ export function WaitlistForm() {
         <p
           id="waitlist-email-error"
           role="alert"
-          className="mt-2 px-2 text-left text-xs font-medium text-[#dc2626]"
+          className="mt-2 px-2 text-center text-xs font-medium text-[#dc2626] sm:text-left"
         >
           {errorMessage}
         </p>

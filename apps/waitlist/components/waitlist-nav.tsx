@@ -102,15 +102,12 @@ export function WaitlistNav() {
                 rotate,
                 whiteSpace: 'nowrap',
               }}
-              className="pointer-events-none absolute top-full right-0 z-50 mt-2.5 flex flex-col items-center justify-center rounded-md bg-[#111827] px-4 py-2 text-xs shadow-xl"
+              className="pointer-events-none absolute top-full right-0 z-50 mt-2.5 flex flex-col items-center justify-center rounded-md border border-[#04784a]/35 bg-white/45 px-4 py-2 text-xs shadow-[0_16px_40px_-12px_rgba(15,23,42,0.14)] backdrop-blur-md"
             >
               <div className="absolute inset-x-10 -bottom-px z-30 h-px w-[20%] bg-gradient-to-r from-transparent via-emerald-500 to-transparent" />
               <div className="absolute -bottom-px left-10 z-30 h-px w-[40%] bg-gradient-to-r from-transparent via-sky-500 to-transparent" />
-              <div className="relative z-30 text-sm font-semibold text-white">
-                BudgetCap Community
-              </div>
-              <div className="text-xs text-neutral-300">
-                Household forum · Coming soon
+              <div className="relative z-30 text-xs font-medium text-[#111827]">
+                Community · Coming soon
               </div>
             </motion.div>
           ) : null}

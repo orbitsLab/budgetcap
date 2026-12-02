@@ -1,3 +1,4 @@
+import { FloatingFeatureCards } from '@/components/floating-feature-cards';
 import { BackgroundCubesGrid } from '@/components/ui/background-cubes-grid';
 import { CanvasText } from '@/components/ui/canvas-text';
 import { CloudShader } from '@/components/ui/cloud-shader';
@@ -50,10 +51,13 @@ export default function Home() {
       {/* Top Navigation */}
       <WaitlistNav />
 
-      {/* Left-aligned Hero */}
-      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 items-center px-5 py-8 sm:px-8">
-        <section className="max-w-2xl text-left">
-          <h1 className="max-w-[18ch] text-[clamp(2rem,4.2vw,3.35rem)] font-semibold leading-[1.08] tracking-[-0.035em] text-[#111827] text-balance">
+      {/* Floating Glass Feature Cards */}
+      <FloatingFeatureCards />
+
+      {/* Centered Hero (lifted above bottom cashflow textline; pointer-events-none lets side cards receive hover) */}
+      <main className="pointer-events-none relative z-20 mx-auto flex w-full max-w-6xl flex-1 items-center justify-center px-5 pt-6 pb-24 sm:px-8 sm:pb-28 lg:pb-32">
+        <section className="pointer-events-auto mx-auto max-w-xl text-center">
+          <h1 className="mx-auto max-w-[18ch] text-[clamp(2rem,4.2vw,3.35rem)] font-semibold leading-[1.08] tracking-[-0.035em] text-[#111827] text-balance">
             Stop wondering where your{' '}
             <CanvasText
               text="money"
@@ -65,12 +69,12 @@ export default function Home() {
             went. Tell it where to go.
           </h1>
 
-          <p className="mt-5 max-w-[46ch] text-[clamp(1rem,1.4vw,1.125rem)] leading-[1.6] text-[#1f2937] text-pretty">
+          <p className="mx-auto mt-5 max-w-[44ch] text-[clamp(1rem,1.4vw,1.125rem)] leading-[1.6] text-[#4b5563] text-pretty">
             Envelope budgeting paired with virtual cards, instant transfers, and
             multi-currency tracking for households.
           </p>
 
-          <div className="mt-8">
+          <div className="mt-8 flex justify-center">
             <WaitlistForm />
           </div>
         </section>
