@@ -9,9 +9,10 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function WaitlistForm() {
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<
-    'idle' | 'submitting' | 'success' | 'error'
+    'idle' | 'submitting' | 'success' | 'already_registered' | 'error'
   >('idle');
   const [errorMessage, setErrorMessage] = useState('');
+  const [infoMessage, setInfoMessage] = useState('');
   const [submittedEmail, setSubmittedEmail] = useState('');
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -27,11 +28,44 @@ export function WaitlistForm() {
     setStatus('submitting');
     setErrorMessage('');
 
-    await new Promise((resolve) => setTimeout(resolve, 450));
+    try {
+      const response = await fetch('/api/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: trimmed }),
+      });
 
-    setSubmittedEmail(trimmed);
-    setStatus('success');
-    setEmail('');
+      const data = (await response.json().catch(() => null)) as {
+        alreadyRegistered?: boolean;
+        message?: string;
+        error?: string;
+        email?: string;
+      } | null;
+
+      if (response.status === 409 || data?.alreadyRegistered) {
+        setStatus('already_registered');
+        setInfoMessage(
+          data?.message ??
+            "You're already on our list — we'll reach out as soon as BudgetCap opens for you.",
+        );
+        return;
+      }
+
+      if (!response.ok) {
+        setStatus('error');
+        setErrorMessage(
+          data?.error ?? 'Something went wrong. Please try again in a moment.',
+        );
+        return;
+      }
+
+      setSubmittedEmail(data?.email ?? trimmed);
+      setStatus('success');
+      setEmail('');
+    } catch {
+      setStatus('error');
+      setErrorMessage('Network error. Please check your connection and retry.');
+    }
   }
 
   if (status === 'success') {
@@ -74,6 +108,7 @@ export function WaitlistForm() {
   }
 
   const isError = status === 'error';
+  const isAlreadyRegistered = status === 'already_registered';
   const isSubmitting = status === 'submitting';
 
   return (
@@ -100,16 +135,23 @@ export function WaitlistForm() {
           value={email}
           onChange={(e) => {
             setEmail(e.target.value);
-            if (isError) {
+            if (isError || isAlreadyRegistered) {
               setStatus('idle');
               setErrorMessage('');
+              setInfoMessage('');
             }
           }}
           placeholder="you@household.com"
           aria-invalid={isError}
-          aria-describedby={isError ? 'waitlist-email-error' : undefined}
+          aria-describedby={
+            isError
+              ? 'waitlist-email-error'
+              : isAlreadyRegistered
+                ? 'waitlist-email-info'
+                : undefined
+          }
           className={cn(
-            'h-12 w-full min-w-0 rounded-full border bg-white/95 px-5 text-sm text-[#111827] shadow-[0_2px_12px_rgba(17,24,39,0.06)] transition-colors placeholder:text-[#6b7280] focus:outline-none disabled:opacity-60 sm:h-11 sm:flex-1 sm:rounded-none sm:border-0 sm:bg-transparent sm:px-4 sm:shadow-none',
+            'h-12 w-full min-w-0 rounded-full border bg-white/95 px-5 text-sm text-[#111827] shadow-[0_2px_12px_rgba(17,24,39,0.06)] transition-colors placeholder:text-[#6b7280] focus:outline-none disabled:opacity-60 sm:h-11 sm:flex-1 sm:rounded-full sm:border-0 sm:bg-transparent sm:px-4 sm:shadow-none',
             isError
               ? 'border-[#dc2626] ring-2 ring-[#dc2626]/15 sm:ring-0'
               : 'border-black/12 focus:border-[#04784a] focus:ring-2 focus:ring-[#04784a]/20 sm:focus:ring-0',
@@ -134,6 +176,20 @@ export function WaitlistForm() {
           )}
         </button>
       </div>
+      {isAlreadyRegistered ? (
+        <p
+          id="waitlist-email-info"
+          role="status"
+          aria-live="polite"
+          className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#04784a]/20 bg-[#ecfdf5]/85 px-3.5 py-1.5 text-center text-xs font-medium text-[#065f46] backdrop-blur-xs sm:text-left"
+        >
+          <CheckCircle2
+            className="size-3.5 shrink-0 text-[#04784a]"
+            aria-hidden="true"
+          />
+          <span>{infoMessage}</span>
+        </p>
+      ) : null}
       {isError ? (
         <p
           id="waitlist-email-error"
